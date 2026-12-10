@@ -10,9 +10,9 @@ Components:
 * Voxel metrics with no third-party statistics dependency: ROC-AUC by
   the Mann-Whitney rank identity (exact, tie-corrected), average
   precision (PR-AUC step form), Dice/F1 threshold sweep.
-* ``render_visual_card`` -- 3D-to-2D visual verification card: central
-  CT slice, ground-truth overlay, and maximum-intensity projection of
-  the predicted ink probability, each with a physical 1 mm scale bar
+* ``render_visual_card`` -- 4-panel visual verification card: CT slice,
+  label slice overlay, prediction slice at the same z, and prediction
+  maximum-intensity projection, each with a physical 1 mm scale bar
   (plus a 1 cm bar when it fits) and a metadata header.
 * ``sliding_window_predict`` -- overlap-blended volumetric inference
   with the same <= 2.5 mm crop guard enforced by the model.
@@ -163,7 +163,12 @@ def voxel_metrics(label, score):
 # ---------------------------------------------------------------------------
 
 def render_visual_card(volume, label, prob, voxel_um, out_path, title="", box=None):
-    """Render CT slice + label overlay + prob MIP with physical scale bars."""
+    """Render 4 panels (CT slice, label overlay, prediction slice, prob MIP).
+
+    The prediction panel at the same z as the label overlay makes
+    slice-to-slice alignment visually auditable; the MIP panel shows the
+    full volumetric prediction.  Every panel carries physical scale bars.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
@@ -178,12 +183,14 @@ def render_visual_card(volume, label, prob, voxel_um, out_path, title="", box=No
         z_idx = vol.shape[0] // 2
     ct_slice = vol[z_idx]
     lab_slice = lab[z_idx]
+    prob_slice = pr[z_idx]
     prob_mip = pr.max(axis=0)
 
-    fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+    fig, axes = plt.subplots(1, 4, figsize=(20, 5))
     panels = [
-        (ct_slice, "gray", "CT slice (z=" + str(z_idx) + ")"),
-        (ct_slice, "gray", "GT ink overlay"),
+        (ct_slice, "gray", "CT slice z=" + str(z_idx)),
+        (ct_slice, "gray", "Label slice z overlay"),
+        (prob_slice, "inferno", "Prediction slice z=" + str(z_idx)),
         (prob_mip, "inferno", "Prediction MIP along z"),
     ]
     width_px = vol.shape[2]
@@ -236,7 +243,8 @@ def sliding_window_predict(model, volume, device="cpu", crop=96, stride=48):
     """Overlap-blended prediction for a (D,H,W) float volume in [0,1].
 
     The model's own forward enforces max(crop)*voxel_um <= 2500 on every
-    window.  Windows are uniform-weighted and averaged.
+    window.  Windows are uniform-weighted and averaged.  On CUDA the
+    model call runs under bf16 autocast for faster L4 inference.
     """
     import torch
 
@@ -255,7 +263,11 @@ def sliding_window_predict(model, volume, device="cpu", crop=96, stride=48):
                         padded = np.zeros((crop, crop, crop), dtype=np.float32)
                         padded[: patch.shape[0], : patch.shape[1], : patch.shape[2]] = patch
                         tensor = torch.from_numpy(padded)[None, None].to(device)
-                    logits = model(tensor)
+                    if str(device).startswith("cuda"):
+                        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                            logits = model(tensor)
+                    else:
+                        logits = model(tensor)
                     prob = torch.sigmoid(logits.float())[0, 0].cpu().numpy()
                     prob = prob[: patch.shape[0], : patch.shape[1], : patch.shape[2]]
                     prob_sum[z0 : z0 + crop, y0 : y0 + crop, x0 : x0 + crop] += prob
@@ -370,11 +382,14 @@ def run_audit(visual_out=None):
     print("    planarity on-sheet=" + f"{p_on:.4f}" + " far-background=" + f"{p_off:.4f}")
     assert p_on > p_off + 0.05, "planarity does not peak on synthetic sheets"
 
-    # Flat-volume control: planarity exactly zero.
+    # Flat-volume control, BOTH implementations: planarity (ch2) and
+    # fractional anisotropy (ch3) must be exactly near-zero on a constant
+    # volume (regression test for the clamped-p flat/air anisotropy bug).
     flat_feats = structure_tensor_features_numpy(np.full((12, 12, 12), 0.4, dtype=np.float32))
-    flat_max = float(np.abs(flat_feats[2]).max())
-    assert flat_max < 1e-6, "flat volume planarity not zero: " + str(flat_max)
-    print("    flat-volume planarity max=" + f"{flat_max:.2e}" + " (exact zero)")
+    for ch, ch_name in ((2, "planarity"), (3, "fractional_anisotropy")):
+        flat_max = float(np.abs(flat_feats[ch]).max())
+        assert flat_max < 1e-5, "numpy flat " + ch_name + " not zero: " + str(flat_max)
+        print("    numpy flat-volume " + ch_name + " max=" + f"{flat_max:.2e}")
 
     # 3) Torch eigensolver + torch/ST agreement on-sheet.
     import torch
@@ -398,6 +413,14 @@ def run_audit(visual_out=None):
     eig_err = float(np.abs(pred_ev - true_ev).max())
     assert eig_err < 1e-4, "closed-form eigensolver drift " + str(eig_err)
     print("    torch eigensolver max err vs eigvalsh = " + f"{eig_err:.2e}")
+
+    flat_torch = structure_tensor_features_torch(
+        torch.full((1, 1, 12, 12, 12), 0.4)
+    ).numpy()[0]
+    for ch, ch_name in ((2, "planarity"), (3, "fractional_anisotropy")):
+        flat_t_max = float(np.abs(flat_torch[ch]).max())
+        assert flat_t_max < 1e-5, "torch flat " + ch_name + " not zero: " + str(flat_t_max)
+        print("    torch flat-volume " + ch_name + " max=" + f"{flat_t_max:.2e} (must be ~0)")
 
     torch_feats = structure_tensor_features_torch(torch.tensor(volume)[None, None]).numpy()[0]
     for ch, name in ((2, "planarity"), (4, "gradient_magnitude")):

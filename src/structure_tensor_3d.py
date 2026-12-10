@@ -117,14 +117,18 @@ def symmetric_eigenvalues_3x3_torch(a11, a12, a13, a22, a23, a33):
     Entries are tensors of identical shape; matrices are
     [[a11, a12, a13], [a12, a22, a23], [a13, a23, a33]].
     Trigonometric method (Kopp 2008): stable for repeated eigenvalues.
-    Returns (lambda1, lambda2, lambda3) ascending, each clamped at >= 0.
+    Returns (lambda1, lambda2, lambda3) ascending.  Isotropic/flat voxels
+    (p2 == 0, e.g. constant air) are masked cleanly: every eigenvalue is
+    q (the mean diagonal), so planarity and anisotropy are exactly zero
+    there instead of a spurious clamped-p artifact.
     """
     import torch
 
     p1 = a12 * a12 + a13 * a13 + a23 * a23
     q = (a11 + a22 + a33) / 3.0
     p2 = (a11 - q) ** 2 + (a22 - q) ** 2 + (a33 - q) ** 2 + 2.0 * p1
-    p = torch.sqrt(torch.clamp(p2 / 6.0, min=EPS))
+    is_iso = p2 <= 1e-12
+    p = torch.sqrt(torch.where(is_iso, torch.ones_like(p2), p2 / 6.0))
     det_b = (
         (a11 - q) * ((a22 - q) * (a33 - q) - a23 * a23)
         - a12 * (a12 * (a33 - q) - a23 * a13)
@@ -132,9 +136,9 @@ def symmetric_eigenvalues_3x3_torch(a11, a12, a13, a22, a23, a33):
     ) / (p * p * p)
     phi_arg = torch.clamp(det_b / 2.0, min=-1.0, max=1.0)
     phi = torch.acos(phi_arg) / 3.0
-    eig_hi = q + 2.0 * p * torch.cos(phi)
-    eig_lo = q + 2.0 * p * torch.cos(phi + 2.0 * np.pi / 3.0)
-    eig_mid = 3.0 * q - eig_hi - eig_lo
+    eig_hi = torch.where(is_iso, q, q + 2.0 * p * torch.cos(phi))
+    eig_lo = torch.where(is_iso, q, q + 2.0 * p * torch.cos(phi + 2.0 * np.pi / 3.0))
+    eig_mid = torch.where(is_iso, q, 3.0 * q - eig_hi - eig_lo)
     return eig_lo, eig_mid, eig_hi
 
 

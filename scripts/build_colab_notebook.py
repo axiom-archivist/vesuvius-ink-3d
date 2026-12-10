@@ -73,14 +73,13 @@ disk_base = "/content" if os.path.exists("/content") else "."
 usage = shutil.disk_usage(disk_base)
 print("[HOST OK] free disk GB:", round(usage.free / 1e9, 1))
 
+# Install ONLY the missing Zarr/S3/TIFF stack. Never reinstall numpy, scipy,
+# or matplotlib after importing torch: that breaks Colab precompiled ABI.
 DEPS = [
-    "numpy",
-    "scipy",
-    "matplotlib",
-    "scikit-image",
-    "tifffile",
     "zarr==2.18.3",
+    "numcodecs<0.16",
     "s3fs",
+    "tifffile",
 ]
 print("Installing runtime dependencies:", " ".join(DEPS))
 subprocess.check_call([sys.executable, "-m", "pip", "install", "-q"] + DEPS)
@@ -105,13 +104,17 @@ os.makedirs(CKPT_DIR, exist_ok=True)
 print("[DRIVE OK] private checkpoint dir:", CKPT_DIR)
 
 _state_cache = {}
+_sync_lock = threading.Lock()
 
 
-def sync_to_drive():
+def _sync_to_drive_locked():
     copied = 0
     for dirpath, dirnames, filenames in os.walk(LOCAL_DIR):
-        dirnames[:] = [d for d in dirnames if d not in ("__pycache__",)]
+        # Never sync raw data slabs (hundreds of MB) or partial tmp writes.
+        dirnames[:] = [d for d in dirnames if d not in ("__pycache__", "data")]
         for name in filenames:
+            if name.endswith(".tmp"):
+                continue
             src = os.path.join(dirpath, name)
             rel = os.path.relpath(src, LOCAL_DIR)
             try:
@@ -132,6 +135,13 @@ def sync_to_drive():
     if copied:
         print("[SYNC OK] copied files:", copied)
     return copied
+
+
+def sync_to_drive():
+    # Thread-safe: the background sync thread and foreground checkpoint
+    # saves can never interleave copies of the same file.
+    with _sync_lock:
+        return _sync_to_drive_locked()
 
 
 _stop_event = threading.Event()
@@ -228,8 +238,9 @@ BUCKET_URI = "s3://vesuvius-challenge-open-data/"
 fs = s3fs.S3FileSystem(anon=True)
 
 
-def open_level_array(zarr_path):
-    store = FSStore(BUCKET_URI + zarr_path.rstrip("/") + "/" + str(LEVEL), fs=fs)
+def open_level_array(zarr_path, level=None):
+    lvl = LEVEL if level is None else int(level)
+    store = FSStore(BUCKET_URI + zarr_path.rstrip("/") + "/" + str(lvl), fs=fs)
     return zarr.open_array(store, mode="r")
 
 
@@ -247,26 +258,82 @@ print("[ZARR OK] volume shape/chunks:", vol_arr.shape, vol_arr.chunks)
 assert tuple(ink_arr.shape) == expected_shape, "ink shape mismatch vs manifest"
 assert tuple(vol_arr.shape) == expected_shape, "volume shape mismatch vs manifest"
 
-best = None
+# Train/val half definitions are fixed BEFORE scanning: a slab is only
+# accepted when BOTH halves carry teacher-positive ink (frac over 10 of
+# 255 at least 0.0005 in the train half and in the val half).
+z_len = int(SLAB[0])
+guard_vox = int(z_len * 0.10)
+half_vox = int(z_len * 0.45)
+
+# Fast coarse Level-5 ink scout: level 5 is 8x downsampled relative to the
+# level-2 training grid, so probing 64x128x128 blocks costs seconds. The
+# densest scout regions are mapped (times 8) into level-2 slab origins and
+# prepended ahead of the static manifest candidates.
+scout_origins = []
+try:
+    ink5_arr = open_level_array(pair["ink_path"], 5)
+    scale_5_to_2 = int(2 ** (5 - LEVEL))
+    print("[SCOUT OK] level-5 ink shape:", ink5_arr.shape, "scale to train level:", scale_5_to_2)
+    scout_blocks = []
+    for z5 in [400, 800, 1200, 1600, 2000]:
+        for y5 in [256, 512, 768]:
+            for x5 in [256, 512, 768]:
+                blk = read_slab(ink5_arr, [z5, y5, x5], [64, 128, 128])
+                blk_frac = float((blk > 10).mean()) if blk.size > 0 else 0.0
+                scout_blocks.append((blk_frac, [z5, y5, x5]))
+    scout_blocks.sort(key=lambda item: item[0], reverse=True)
+    for blk_frac, o5 in scout_blocks[:6]:
+        if blk_frac == 0.0:
+            break
+        origin2 = [int(o5[i] * scale_5_to_2) for i in range(3)]
+        for ax in range(3):
+            origin2[ax] = int(min(max(origin2[ax], 0), expected_shape[ax] - SLAB[ax]))
+        print("[SCOUT OK] block", o5, "frac over 10:", round(blk_frac, 6), "-> level-2 origin", origin2)
+        if origin2 not in scout_origins:
+            scout_origins.append(origin2)
+except Exception as exc:
+    print("[SCOUT WARN] level-5 scout failed, falling back to static candidates:", exc)
+
+candidate_origins = []
+for origin in scout_origins:
+    candidate_origins.append([int(v) for v in origin])
 for cand in pair["candidate_slabs"]:
-    origin = [int(v) for v in cand["origin_zyx"]]
+    static_origin = [int(v) for v in cand["origin_zyx"]]
+    if static_origin not in candidate_origins:
+        candidate_origins.append(static_origin)
+print("[SLAB SCAN] candidates to try (scout first):", candidate_origins)
+
+chosen = None
+best = None
+seen_origins = set()
+for origin in candidate_origins:
+    origin_key = tuple(origin)
+    if origin_key in seen_origins:
+        continue
+    seen_origins.add(origin_key)
     ink_slab_try = read_slab(ink_arr, origin, SLAB)
+    train_frac = float((ink_slab_try[:half_vox] > 10).mean())
+    val_frac = float((ink_slab_try[half_vox + guard_vox:] > 10).mean())
     frac_pos = float((ink_slab_try > 0).mean())
-    frac_strong = float((ink_slab_try > 127).mean())
-    print("[SLAB SCAN] origin", origin, "ink voxels frac>0:", round(frac_pos, 6),
-          "frac>127:", round(frac_strong, 6), "bytes:", int(ink_slab_try.nbytes))
-    if best is None or frac_pos > best[0]:
-        best = (frac_pos, origin, ink_slab_try)
-    if frac_pos > 0.0005:
-        print("[SLAB OK] ink-bearing slab found, stopping scan")
+    score = min(train_frac, val_frac)
+    print("[SLAB SCAN] origin", origin, "train-half frac:", round(train_frac, 6),
+          "val-half frac:", round(val_frac, 6), "overall frac>0:", round(frac_pos, 6))
+    if best is None or score > best[0]:
+        best = (score, origin, ink_slab_try, train_frac, val_frac)
+    if train_frac >= 0.0005 and val_frac >= 0.0005:
+        chosen = (origin, ink_slab_try, train_frac, val_frac)
+        print("[SLAB OK] slab with ink in BOTH halves found, stopping scan")
         break
 
-if best[0] == 0.0:
+if chosen is None:
     raise SystemExit(
-        "No ink signal in any candidate slab. Add slab origins to "
-        "docs/VERIFIED_S3_MANIFEST.json candidate_slabs and rerun from Cell 4."
+        "No slab with teacher ink in BOTH train and val halves (best min-half frac: "
+        + str(round(best[0], 6) if best is not None else None)
+        + "). Add origins to docs/VERIFIED_S3_MANIFEST.json candidate_slabs and rerun."
     )
-_, SLAB_ORIGIN, ink_slab = best
+SLAB_ORIGIN, ink_slab, chosen_train_frac, chosen_val_frac = chosen
+print("[SLAB OK] chosen train-half frac:", round(chosen_train_frac, 6),
+      "val-half frac:", round(chosen_val_frac, 6))
 vol_slab = read_slab(vol_arr, SLAB_ORIGIN, SLAB)
 print("[SLAB OK] origin:", SLAB_ORIGIN, "size:", SLAB)
 print("[SLAB OK] volume bytes:", int(vol_slab.nbytes), "ink bytes:", int(ink_slab.nbytes))
@@ -276,9 +343,6 @@ np.save(os.path.join(LOCAL_DIR, "data", "vol_slab.npy"), vol_slab)
 np.save(os.path.join(LOCAL_DIR, "data", "ink_slab.npy"), ink_slab)
 
 # Disjoint train/val boxes carved from the slab along z, with a guard gap.
-z_len = int(SLAB[0])
-guard_vox = int(z_len * 0.10)
-half_vox = int(z_len * 0.45)
 box_yx = ((SLAB_ORIGIN[1], SLAB_ORIGIN[1] + SLAB[1]), (SLAB_ORIGIN[2], SLAB_ORIGIN[2] + SLAB[2]))
 TRAIN_BOX = ((SLAB_ORIGIN[0], SLAB_ORIGIN[0] + half_vox), box_yx[0], box_yx[1])
 VAL_BOX = ((SLAB_ORIGIN[0] + half_vox + guard_vox, SLAB_ORIGIN[0] + z_len), box_yx[0], box_yx[1])
@@ -296,6 +360,8 @@ STATE.update({
     "train_box": TRAIN_BOX,
     "val_box": VAL_BOX,
     "ink_frac_positive": float((ink_slab > 0).mean()),
+    "ink_train_half_frac": float(chosen_train_frac),
+    "ink_val_half_frac": float(chosen_val_frac),
 })
 sync_to_drive()
 print("[CELL4 OK] elapsed seconds:", round(time.time() - t_start, 1))
@@ -364,34 +430,52 @@ def sample_crop():
     return np.ascontiguousarray(v), np.ascontiguousarray(lab)
 
 
+def sample_positive_crop():
+    # Sanity probe crop must contain teacher ink, so best checkpoint
+    # selection can never be based on an empty crop.
+    for attempt in range(50):
+        cand_v, cand_l = sample_crop()
+        if float(cand_l.sum()) > 0:
+            return cand_v, cand_l
+    raise SystemExit("Could not sample a positive probe crop from the train box.")
+
+
 model = Ink3DNet(base=BASE_WIDTH, voxel_um=VOXEL_UM, use_checkpointing=True)
 print("[MODEL OK] Ink3DNet parameters:", model.count_parameters())
 model = model.to(device)
 STATE["model_config"] = {"base": BASE_WIDTH, "voxel_um": VOXEL_UM, "crop": CROP}
 
 resume_path = STATE.get("resume_checkpoint")
+resumed_step = 0
 if resume_path is not None and os.path.exists(resume_path):
     ckpt = torch.load(resume_path, map_location=device)
     model.load_state_dict(ckpt["model"])
-    print("[RESUME OK] loaded step", ckpt.get("step"))
+    resumed_step = int(ckpt.get("step", 0))
+    print("[RESUME OK] loaded step", resumed_step)
 
 optimizer = torch.optim.AdamW(model.parameters(), lr=LR0, weight_decay=1e-4)
 wave_seconds = int(WAVE_MINUTES) * 60
 deadline = time.time() + wave_seconds
 t0 = time.time()
-step = 0
+step = int(resumed_step)
 since_save = 0
 since_print = 0
 best_probe_dice = -1.0
 last_loss = None
 
-probe_v_np, probe_l_np = sample_crop()
+probe_v_np, probe_l_np = sample_positive_crop()
+assert float(probe_l_np.sum()) > 0, "probe crop must contain positive ink voxels"
+print("[TRAIN OK] probe crop positive voxels:", int(probe_l_np.sum()))
 
 
 def save_checkpoint(name, dice_value):
+    # Atomic write (tmp file plus os.replace) so the background Drive sync
+    # thread can never copy a partially written checkpoint or metrics file.
     path = os.path.join(LOCAL_DIR, "checkpoints", name)
+    tmp_path = path + ".tmp"
     torch.save({"model": model.state_dict(), "step": step, "probe_dice": dice_value,
-                "config": STATE["model_config"]}, path)
+                "config": STATE["model_config"]}, tmp_path)
+    os.replace(tmp_path, path)
     metrics = {
         "step": step,
         "train_loss": last_loss,
@@ -405,8 +489,11 @@ def save_checkpoint(name, dice_value):
         "elapsed_seconds": round(time.time() - t0, 1),
         "label_note": "PHercParis4 ink-3d teacher predictions, threshold over 10",
     }
-    with open(os.path.join(LOCAL_DIR, "checkpoints", "metrics.json"), "w") as handle:
+    metrics_path = os.path.join(LOCAL_DIR, "checkpoints", "metrics.json")
+    metrics_tmp = metrics_path + ".tmp"
+    with open(metrics_tmp, "w") as handle:
         json.dump(metrics, handle, indent=2)
+    os.replace(metrics_tmp, metrics_path)
     sync_to_drive()
     return metrics
 
@@ -518,12 +605,33 @@ print("[VAL OK] prediction shape:", prob_val.shape,
 rng_val = np.random.default_rng(3)
 flat_label = label_val.ravel()
 flat_prob = prob_val.ravel()
-if flat_label.size > 4000000:
+dice_full = dice_at_threshold(label_val, prob_val, 0.5)
+if int(flat_label.sum()) == 0:
+    # Degenerate val slab: ROC/PR are undefined, warn clearly instead of crashing.
+    print("[VAL WARN] held-out slab has ZERO teacher-positive voxels; "
+          "ROC/PR-AUC are undefined. Dice at 0.5 is 0 by convention here. "
+          "Rerun Cell 4 with a scout slab that carries val-half ink.")
+    sample_metrics = {
+        "roc_auc": 0.0,
+        "pr_auc_average_precision": 0.0,
+        "best_dice": float(dice_full),
+        "best_threshold": 0.5,
+    }
+elif flat_label.size > 4000000:
     idx = rng_val.choice(flat_label.size, 4000000, replace=False)
-    sample_metrics = voxel_metrics(flat_label[idx], flat_prob[idx])
+    # Guarantee at least one positive and one negative in the sample.
+    if int(flat_label[idx].sum()) == 0:
+        pos_pool = np.flatnonzero(flat_label > 0)
+        idx = np.concatenate([idx, pos_pool[:16]])
+    if int(flat_label[idx].sum()) == int(idx.size):
+        neg_pool = np.flatnonzero(flat_label == 0)
+        idx = np.concatenate([idx, neg_pool[:16]])
+    if int(flat_label[idx].sum()) == 0 or int(flat_label[idx].sum()) == int(idx.size):
+        sample_metrics = voxel_metrics(flat_label, flat_prob)
+    else:
+        sample_metrics = voxel_metrics(flat_label[idx], flat_prob[idx])
 else:
     sample_metrics = voxel_metrics(flat_label, flat_prob)
-dice_full = dice_at_threshold(label_val, prob_val, 0.5)
 print("[VAL OK] sampled ROC-AUC:", round(sample_metrics["roc_auc"], 4),
       "PR-AUC:", round(sample_metrics["pr_auc_average_precision"], 4))
 print("[VAL OK] full-volume Dice at 0.5:", round(float(dice_full), 4),
@@ -560,8 +668,9 @@ print("[NEGCTRL OK] source:", neg_source)
 print("[NEGCTRL OK] mean prob on empty crop:", round(neg_mean, 5),
       "fraction prob over 0.5:", round(neg_frac_halluc, 5))
 
-# Axis-permuted null: rotating the prediction must hurt Dice badly.
-prob_perm = np.rot90(prob_val, k=1, axes=(0, 1))
+# Axis-permuted null: in-plane 90-degree rotation (axes 1 and 2, keeping
+# the (174, 768, 768) shape) must hurt Dice badly if alignment is real.
+prob_perm = np.rot90(prob_val, k=1, axes=(1, 2))
 dice_perm = dice_at_threshold(label_val, prob_perm, 0.5)
 print("[NULL OK] axis-rotated null Dice:", round(float(dice_perm), 4), "vs aligned:", round(float(dice_full), 4))
 
@@ -646,7 +755,7 @@ summary_lines = [
     "",
     "## Held-out validation (against ink-3d TEACHER labels)",
     "- ROC-AUC (4M voxel sample): " + str(round(val_metrics["roc_auc_sampled"], 4)),
-    "- PR-AUC (4M voxel sample): " + str(round(val_metrics["pr_auc_average_precision"], 4)),
+    "- PR-AUC (4M voxel sample): " + str(round(val_metrics["pr_auc_sampled"], 4)),
     "- Dice at 0.5 (full volume): " + str(round(val_metrics["dice_at_0p5_full"], 4)),
     "- Axis-rotated null Dice: " + str(round(val_metrics["dice_axis_permuted_null"], 4)),
     "- Negative control source: " + val_metrics["negative_control_source"],
@@ -757,8 +866,19 @@ def audit_cells(cells):
         "s3://vesuvius-challenge-open-data/",
         "WAVE_MINUTES = 60",
         "files.download",
+        "is_iso",
+        "_sync_lock",
+        "sample_positive_crop",
+        "os.replace",
+        "numcodecs<0.16",
+        "SCOUT",
+        "train_frac",
+        "val_metrics[\"pr_auc_sampled\"]",
     ]:
         assert needed in joined, "missing required string: " + needed
+    assert 'val_metrics["pr_auc_average_precision"]' not in joined, (
+        "Cell 7 KeyError regression: val_metrics pr_auc_average_precision lookup present"
+    )
     print("NOTEBOOK AUDIT PASS: 7 cells, ast.parse clean, zero magic characters, "
           "zero external clone strings")
 
