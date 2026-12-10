@@ -1,0 +1,1357 @@
+{
+  "bucket": "vesuvius-challenge-open-data",
+  "fragments": {
+    "PHerc51Cr4Fr8": {
+      "description": "PHerc. 51 Cr 4 Fr 8",
+      "legacy_data_url": "https://dl.ash2txt.org/fragments/Frag6/PHerc51Cr4Fr8.volpkg/",
+      "note": "No CT volumes under this prefix in the open-data bucket at probe time; CT data is at legacy_data_url (volpkg).",
+      "s3_objects_by_prefix": {
+        "PHerc51Cr4Fr8/photos/": [
+          {
+            "key": "PHerc51Cr4Fr8/photos/PHerc51Cr4Fr8_photo.jpg",
+            "size_bytes": 640744
+          }
+        ]
+      },
+      "s3_top_level_prefixes": [
+        "PHerc51Cr4Fr8/photos/"
+      ],
+      "type": "fragment",
+      "volumes_in_bucket": []
+    },
+    "PHercParis1Fr34": {
+      "description": "PHerc. Paris 1 Fr 34",
+      "legacy_data_url": "https://dl.ash2txt.org/fragments/Frag3/PHercParis1Fr34.volpkg/",
+      "note": "No CT volumes under this prefix in the open-data bucket at probe time; CT data is at legacy_data_url (volpkg).",
+      "s3_objects_by_prefix": {
+        "PHercParis1Fr34/photos/": [
+          {
+            "key": "PHercParis1Fr34/photos/PHercParis1Fr34_photo.jpg",
+            "size_bytes": 111323
+          }
+        ]
+      },
+      "s3_top_level_prefixes": [
+        "PHercParis1Fr34/photos/"
+      ],
+      "type": "fragment",
+      "volumes_in_bucket": []
+    },
+    "PHercParis1Fr39": {
+      "description": "PHerc. Paris 1 Fr 39",
+      "legacy_data_url": "https://dl.ash2txt.org/fragments/Frag4/PHercParis1Fr39.volpkg/",
+      "note": "No CT volumes under this prefix in the open-data bucket at probe time; CT data is at legacy_data_url (volpkg).",
+      "s3_objects_by_prefix": {
+        "PHercParis1Fr39/photos/": [
+          {
+            "key": "PHercParis1Fr39/photos/PHercParis1Fr39_photo.jpg",
+            "size_bytes": 91477
+          }
+        ]
+      },
+      "s3_top_level_prefixes": [
+        "PHercParis1Fr39/photos/"
+      ],
+      "type": "fragment",
+      "volumes_in_bucket": []
+    },
+    "PHercParis2Fr47": {
+      "description": "PHerc. Paris 2 Fr 47",
+      "legacy_data_url": "https://dl.ash2txt.org/fragments/Frag1/PHercParis2Fr47.volpkg/",
+      "note": "No CT volumes under this prefix in the open-data bucket at probe time; CT data is at legacy_data_url (volpkg).",
+      "s3_objects_by_prefix": {
+        "PHercParis2Fr47/photos/": [
+          {
+            "key": "PHercParis2Fr47/photos/PHercParis2Fr47_photo.jpg",
+            "size_bytes": 216694
+          }
+        ]
+      },
+      "s3_top_level_prefixes": [
+        "PHercParis2Fr47/photos/"
+      ],
+      "type": "fragment",
+      "volumes_in_bucket": []
+    }
+  },
+  "generated_by": "src/probe_vesuvius_s3.py (stdlib urllib, anonymous)",
+  "https_base": "https://vesuvius-challenge-open-data.s3.amazonaws.com/",
+  "huggingface_scrollprize": {
+    "datasets": [
+      "scrollprize/profilometer"
+    ],
+    "note": "No OME-Zarr ink-label dataset listed under scrollprize at probe time; curated labels are the S3 ink-3d arrays.",
+    "reachable": true
+  },
+  "primary_phase0_pair": {
+    "all_levels_shape_equal": true,
+    "candidate_slabs": [
+      {
+        "note": "primary candidate",
+        "origin_zyx": [
+          9000,
+          3600,
+          3600
+        ]
+      },
+      {
+        "note": "alternate candidate",
+        "origin_zyx": [
+          12000,
+          4500,
+          4500
+        ]
+      },
+      {
+        "note": "alternate candidate",
+        "origin_zyx": [
+          6000,
+          2500,
+          2500
+        ]
+      },
+      {
+        "note": "alternate candidate",
+        "origin_zyx": [
+          14000,
+          5500,
+          5500
+        ]
+      }
+    ],
+    "crop_examples_um": {
+      "128^3": 1228.8,
+      "160^3": 1536.0,
+      "256^3_at_native_2p4um": 614.4,
+      "96^3": 921.5999999999999
+    },
+    "effective_voxel_um": 9.6,
+    "ink_chunk_shape_zyx": [
+      256,
+      256,
+      256
+    ],
+    "ink_kind": "teacher prediction (ink-3d v3 fullsup), uint8",
+    "ink_path": "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr",
+    "ink_s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/",
+    "level_shape_match": [
+      {
+        "ink_shape_zyx": [
+          75784,
+          32693,
+          32693
+        ],
+        "level": 0,
+        "shapes_equal": true,
+        "volume_shape_zyx": [
+          75784,
+          32693,
+          32693
+        ]
+      },
+      {
+        "ink_shape_zyx": [
+          37892,
+          16347,
+          16347
+        ],
+        "level": 1,
+        "shapes_equal": true,
+        "volume_shape_zyx": [
+          37892,
+          16347,
+          16347
+        ]
+      },
+      {
+        "ink_shape_zyx": [
+          18946,
+          8174,
+          8174
+        ],
+        "level": 2,
+        "shapes_equal": true,
+        "volume_shape_zyx": [
+          18946,
+          8174,
+          8174
+        ]
+      },
+      {
+        "ink_shape_zyx": [
+          9473,
+          4087,
+          4087
+        ],
+        "level": 3,
+        "shapes_equal": true,
+        "volume_shape_zyx": [
+          9473,
+          4087,
+          4087
+        ]
+      },
+      {
+        "ink_shape_zyx": [
+          4737,
+          2044,
+          2044
+        ],
+        "level": 4,
+        "shapes_equal": true,
+        "volume_shape_zyx": [
+          4737,
+          2044,
+          2044
+        ]
+      },
+      {
+        "ink_shape_zyx": [
+          2369,
+          1022,
+          1022
+        ],
+        "level": 5,
+        "shapes_equal": true,
+        "volume_shape_zyx": [
+          2369,
+          1022,
+          1022
+        ]
+      }
+    ],
+    "native_voxel_um": 2.4,
+    "selection_rationale": "Only scroll in the bucket with a verified, shape-aligned volumetric ink array (representations/predictions/ink-3d). Ink values are teacher predictions (v3 fullsup), NOT human ground truth; Phase-0 calibrates against them and says so.",
+    "slab_note": "Slab origins are geometric candidates inside the verified level shape only. Ink density inside any slab is unverified until the Colab streamer reads the ink slab and selects positive slabs live (never guess a broken key).",
+    "slab_size_zyx": [
+      384,
+      768,
+      768
+    ],
+    "training_chunk_shape_zyx": [
+      128,
+      128,
+      128
+    ],
+    "training_level": 2,
+    "training_shape_zyx": [
+      18946,
+      8174,
+      8174
+    ],
+    "volume_path": "PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked.zarr",
+    "volume_s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked.zarr/"
+  },
+  "probed_at_utc": "2026-12-10T19:05:25.367214+00:00",
+  "s3_uri": "s3://vesuvius-challenge-open-data/",
+  "schema": "vesuvius-verified-s3-manifest/v1",
+  "scrolls": {
+    "PHerc0172": {
+      "representations_predictions": {},
+      "segments_prefix_count": 53,
+      "type": "scroll",
+      "volumes": [
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc0172/volumes/20241024131838-7.910um-53keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0172/volumes/20241024131838-7.910um-53keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 7.91
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": "blosc",
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                21000,
+                6700,
+                9100
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": "blosc",
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                10500,
+                3350,
+                4550
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": "blosc",
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                5250,
+                1675,
+                2275
+              ]
+            }
+          ],
+          "path": "PHerc0172/volumes/20241024131838-7.910um-53keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0172/volumes/20241024131838-7.910um-53keV-masked.zarr/",
+          "voxel_um_from_name": 7.91
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc0172/volumes/20241024131839-7.910um-53keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0172/volumes/20241024131839-7.910um-53keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 7.91
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                20820,
+                6700,
+                9100
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                10410,
+                3350,
+                4550
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                5205,
+                1675,
+                2275
+              ]
+            }
+          ],
+          "path": "PHerc0172/volumes/20241024131839-7.910um-53keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0172/volumes/20241024131839-7.910um-53keV-masked.zarr/",
+          "voxel_um_from_name": 7.91
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc0172/volumes/20261206143101-7.910um-53keV-vctomo-pag80-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0172/volumes/20261206143101-7.910um-53keV-vctomo-pag80-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 7.91
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": "blosc",
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                20820,
+                6700,
+                9100
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": "blosc",
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                10410,
+                3350,
+                4550
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": "blosc",
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                5205,
+                1675,
+                2275
+              ]
+            }
+          ],
+          "path": "PHerc0172/volumes/20261206143101-7.910um-53keV-vctomo-pag80-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0172/volumes/20261206143101-7.910um-53keV-vctomo-pag80-masked.zarr/",
+          "voxel_um_from_name": 7.91
+        }
+      ]
+    },
+    "PHerc0814": {
+      "representations_predictions": {
+        "lasagna": [
+          "PHerc0814/representations/predictions/lasagna/20260309142202-lasagna-20260419180421-L2/"
+        ],
+        "surfaces": [
+          "PHerc0814/representations/predictions/surfaces/20250804134230-surface-20260413222639-surface-m7-L0-th0.2-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "PHerc0814/representations/predictions/surfaces/20250804134230-surface-20260413222639-surface-m7-L0-th0.2.normal-grids/",
+          "PHerc0814/representations/predictions/surfaces/20250804134230-surface-20260413222639-surface-m7-L0-th0.2.zarr/",
+          "PHerc0814/representations/predictions/surfaces/20260309142202-surface-20260413222639-surface-m7-L2-th0.2-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "PHerc0814/representations/predictions/surfaces/20260309142202-surface-20260413222639-surface-m7-L2-th0.2.normal-grids/",
+          "PHerc0814/representations/predictions/surfaces/20260309142202-surface-20260413222639-surface-m7-L2-th0.2.zarr/"
+        ]
+      },
+      "segments_prefix_count": 19,
+      "type": "scroll",
+      "volumes": [
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc0814/volumes/20250804134230-9.362um-1.2m-113keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0814/volumes/20250804134230-9.362um-1.2m-113keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 9.362
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                19390,
+                5784,
+                5784
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                9695,
+                2892,
+                2892
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                4848,
+                1446,
+                1446
+              ]
+            }
+          ],
+          "path": "PHerc0814/volumes/20250804134230-9.362um-1.2m-113keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0814/volumes/20250804134230-9.362um-1.2m-113keV-masked.zarr/",
+          "voxel_um_from_name": 9.362
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc0814/volumes/20260309142202-2.399um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0814/volumes/20260309142202-2.399um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 2.399
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                74568,
+                23891,
+                23891
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                37284,
+                11946,
+                11946
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                18642,
+                5973,
+                5973
+              ]
+            }
+          ],
+          "path": "PHerc0814/volumes/20260309142202-2.399um-0.2m-78keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0814/volumes/20260309142202-2.399um-0.2m-78keV-masked.zarr/",
+          "voxel_um_from_name": 2.399
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc0814/volumes/20260521123630-1.129um-0.2m-59keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0814/volumes/20260521123630-1.129um-0.2m-59keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 1.129
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                46721,
+                22078,
+                20284
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                23361,
+                11039,
+                10142
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                11681,
+                5520,
+                5071
+              ]
+            }
+          ],
+          "path": "PHerc0814/volumes/20260521123630-1.129um-0.2m-59keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc0814/volumes/20260521123630-1.129um-0.2m-59keV-masked.zarr/",
+          "voxel_um_from_name": 1.129
+        }
+      ]
+    },
+    "PHerc1203": {
+      "representations_predictions": {
+        "lasagna": [
+          "PHerc1203/representations/predictions/lasagna/20250820131727-lasagna-20260419180421/"
+        ],
+        "surfaces": [
+          "PHerc1203/representations/predictions/surfaces/20250820131727-surface-20260413222639-surface-m7-L0-th0.2-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "PHerc1203/representations/predictions/surfaces/20250820131727-surface-20260413222639-surface-m7-L0-th0.2.normal-grids/",
+          "PHerc1203/representations/predictions/surfaces/20250820131727-surface-20260413222639-surface-m7-L0-th0.2.zarr/",
+          "PHerc1203/representations/predictions/surfaces/20260319130212-surface-20260413222639-surface-m7-L2-th0.2-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "PHerc1203/representations/predictions/surfaces/20260319130212-surface-20260413222639-surface-m7-L2-th0.2.normal-grids/",
+          "PHerc1203/representations/predictions/surfaces/20260319130212-surface-20260413222639-surface-m7-L2-th0.2.zarr/"
+        ]
+      },
+      "segments_prefix_count": 1,
+      "type": "scroll",
+      "volumes": [
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc1203/volumes/20250820131727-9.362um-1.2m-113keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc1203/volumes/20250820131727-9.362um-1.2m-113keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 9.362
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                18977,
+                6844,
+                6844
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                9489,
+                3422,
+                3422
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                4745,
+                1711,
+                1711
+              ]
+            }
+          ],
+          "path": "PHerc1203/volumes/20250820131727-9.362um-1.2m-113keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc1203/volumes/20250820131727-9.362um-1.2m-113keV-masked.zarr/",
+          "voxel_um_from_name": 9.362
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc1203/volumes/20260319130212-2.403um-0.2m-77keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc1203/volumes/20260319130212-2.403um-0.2m-77keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 2.403
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                15137,
+                26493,
+                26493
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                7569,
+                13247,
+                13247
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                3785,
+                6624,
+                6624
+              ]
+            }
+          ],
+          "path": "PHerc1203/volumes/20260319130212-2.403um-0.2m-77keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc1203/volumes/20260319130212-2.403um-0.2m-77keV-masked.zarr/",
+          "voxel_um_from_name": 2.403
+        }
+      ]
+    },
+    "PHerc1667": {
+      "representations_predictions": {
+        "fibers": [
+          "PHerc1667/representations/predictions/fibers/20251217075048-fibers-20261018133330-L1/"
+        ],
+        "lasagna": [
+          "PHerc1667/representations/predictions/lasagna/20251217075048-lasagna-20260419180421-L2/"
+        ]
+      },
+      "segments_prefix_count": 20,
+      "type": "scroll",
+      "volumes": [
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc1667/volumes/20251217075048-2.399um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc1667/volumes/20251217075048-2.399um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 2.399
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                37076,
+                15229,
+                15229
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                18538,
+                7615,
+                7615
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                9269,
+                3808,
+                3808
+              ]
+            }
+          ],
+          "path": "PHerc1667/volumes/20251217075048-2.399um-0.2m-78keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc1667/volumes/20251217075048-2.399um-0.2m-78keV-masked.zarr/",
+          "voxel_um_from_name": 2.399
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHerc1667/volumes/20260323082859-1.129um-0.2m-59keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc1667/volumes/20260323082859-1.129um-0.2m-59keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 1.129
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                42209,
+                22122,
+                20276
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                21105,
+                11061,
+                10138
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                10553,
+                5531,
+                5069
+              ]
+            }
+          ],
+          "path": "PHerc1667/volumes/20260323082859-1.129um-0.2m-59keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHerc1667/volumes/20260323082859-1.129um-0.2m-59keV-masked.zarr/",
+          "voxel_um_from_name": 1.129
+        }
+      ]
+    },
+    "PHercParis3": {
+      "representations_predictions": {
+        "lasagna": [
+          "PHercParis3/representations/predictions/lasagna/20260427095331-lasagna-20260419180421-L2/"
+        ]
+      },
+      "segments_prefix_count": 0,
+      "type": "scroll",
+      "volumes": [
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHercParis3/volumes/20260427095331-2.400um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis3/volumes/20260427095331-2.400um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 2.4
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                68417,
+                42403,
+                42403
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                34209,
+                21202,
+                21202
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                17105,
+                10601,
+                10601
+              ]
+            }
+          ],
+          "path": "PHercParis3/volumes/20260427095331-2.400um-0.2m-78keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis3/volumes/20260427095331-2.400um-0.2m-78keV-masked.zarr/",
+          "voxel_um_from_name": 2.4
+        }
+      ]
+    },
+    "PHercParis4": {
+      "representations_predictions": {
+        "fibers": [
+          "PHercParis4/representations/predictions/fibers/20260411134726-fibers-20260801084232-L1/",
+          "PHercParis4/representations/predictions/fibers/20260411134726-fibers-20260915212757-L1/",
+          "PHercParis4/representations/predictions/fibers/20260411134726-fibers-20261018133330-L1/"
+        ],
+        "ink-3d": [
+          "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260428123845-v3-78k-fullsup.zarr/",
+          "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260926084000-student-v12A-25000-c7766be9-L1-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "PHercParis4/representations/predictions/ink-3d/20260411134726-ink3d-20260926084000-student-v12A-25000-c7766be9-L1.zarr/"
+        ],
+        "lasagna": [
+          "PHercParis4/representations/predictions/lasagna/20260411134726-lasagna-20260419180421-L2/"
+        ],
+        "surfaces": [
+          "PHercParis4/representations/predictions/surfaces/20260411134726-surface-20260413141734-surface-recto-2um-ps256-L0-th0.45-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "PHercParis4/representations/predictions/surfaces/20260411134726-surface-20260413141734-surface-recto-2um-ps256-L0-th0.45.normal-grids/",
+          "PHercParis4/representations/predictions/surfaces/20260411134726-surface-20260413141734-surface-recto-2um-ps256-L0-th0.45.zarr/",
+          "PHercParis4/representations/predictions/surfaces/20260411134726-surface-20260413222639-surface-m7-L2-th0.2-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "PHercParis4/representations/predictions/surfaces/20260411134726-surface-20260413222639-surface-m7-L2-th0.2.zarr/"
+        ]
+      },
+      "segments_prefix_count": 82,
+      "type": "scroll",
+      "volumes": [
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHercParis4/volumes/20260310170716-45.532um-11.0m-74keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260310170716-45.532um-11.0m-74keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 45.532
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                4071,
+                2264,
+                2264
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                2036,
+                1132,
+                1132
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                1018,
+                566,
+                566
+              ]
+            }
+          ],
+          "path": "PHercParis4/volumes/20260310170716-45.532um-11.0m-74keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260310170716-45.532um-11.0m-74keV-masked.zarr/",
+          "voxel_um_from_name": 45.532
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHercParis4/volumes/20260310173927-45.532um-11.0m-110keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260310173927-45.532um-11.0m-110keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 45.532
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                4066,
+                2264,
+                2264
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                2033,
+                1132,
+                1132
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                1017,
+                566,
+                566
+              ]
+            }
+          ],
+          "path": "PHercParis4/volumes/20260310173927-45.532um-11.0m-110keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260310173927-45.532um-11.0m-110keV-masked.zarr/",
+          "voxel_um_from_name": 45.532
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHercParis4/volumes/20260323153942-2.400um-0.2m-137keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260323153942-2.400um-0.2m-137keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 2.4
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                6625,
+                8431,
+                8431
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                3313,
+                4216,
+                4216
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                1657,
+                2108,
+                2108
+              ]
+            }
+          ],
+          "path": "PHercParis4/volumes/20260323153942-2.400um-0.2m-137keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260323153942-2.400um-0.2m-137keV-masked.zarr/",
+          "voxel_um_from_name": 2.4
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 2.4
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                75784,
+                32693,
+                32693
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                37892,
+                16347,
+                16347
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                18946,
+                8174,
+                8174
+              ]
+            }
+          ],
+          "path": "PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked.zarr/",
+          "voxel_um_from_name": 2.4
+        },
+        {
+          "is_vcd3d_fast_variant": true,
+          "levels": [],
+          "path": "PHercParis4/volumes/20260608103018-1.129um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260608103018-1.129um-0.2m-78keV-masked-fast-q1-c64-v0.3.2.vcd3d.zarr/",
+          "voxel_um_from_name": 1.129
+        },
+        {
+          "is_vcd3d_fast_variant": false,
+          "levels": [
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 0,
+              "shape_zyx": [
+                59969,
+                36006,
+                32354
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 1,
+              "shape_zyx": [
+                29985,
+                18003,
+                16177
+              ]
+            },
+            {
+              "chunk_shape_zyx": [
+                128,
+                128,
+                128
+              ],
+              "compressor": null,
+              "dtype": "|u1",
+              "fill_value": 0,
+              "level": 2,
+              "shape_zyx": [
+                14993,
+                9002,
+                8089
+              ]
+            }
+          ],
+          "path": "PHercParis4/volumes/20260608103018-1.129um-0.2m-78keV-masked.zarr",
+          "s3_uri": "s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260608103018-1.129um-0.2m-78keV-masked.zarr/",
+          "voxel_um_from_name": 1.129
+        }
+      ]
+    }
+  }
+}
