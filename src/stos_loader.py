@@ -16,13 +16,16 @@ level-0 voxel; every model and cache coordinate below is level 1
 
 Strict split law
 ----------------
-* Train: all seed scribbles of PHerc1667 and PHerc0139, plus the
-  PHercParis4 train-z half whose level-1 bounding boxes end at or below
-  ``PHERCPARIS4_Z_TRAIN_MAX_L1 = 23000``.
+* Train: PHerc0139 seed scribbles, the PHercParis4 train-z half whose
+  level-1 bounding boxes end at or below
+  ``PHERCPARIS4_Z_TRAIN_MAX_L1 = 23000``, and the upper-z portion of
+  PHerc1667 whose level-1 bounding boxes start at or above
+  ``PHERC1667_Z_TRAIN_MIN_L1 = 7564``.
 * In-scroll validation: PHercParis4 scribbles whose level-1 bounding
-  boxes start at or above ``PHERCPARIS4_Z_VAL_MIN_L1 = 23064``.  The
-  64-voxel guard band is dropped, so train and validation cubes cannot
-  share one voxel (``assert_zero_overlap`` with guard 64 passes exactly).
+  boxes start at or above ``PHERCPARIS4_Z_VAL_MIN_L1 = 23064``, plus a
+  held-out lower-z PHerc1667 band whose boxes end at or below
+  ``PHERC1667_Z_VAL_MAX_L1 = 7499``.  Both boundaries drop a 64-voxel
+  Level-1 guard band.
 * Unseen zero-shot LOSO test: all seed scribbles of PHerc0814,
   PHerc0009B and PHerc0500P2.
 * Grown ribbons are never used, for training or evaluation.
@@ -83,8 +86,25 @@ ALIGN = 32
 MODEL_CROP = 96
 PHERCPARIS4_Z_TRAIN_MAX_L1 = 23000
 PHERCPARIS4_Z_VAL_MIN_L1 = 23064
+PHERC1667_Z_VAL_MAX_L1 = 7499
+PHERC1667_Z_TRAIN_MIN_L1 = 7564
 GUARD_L1 = 64
-CACHE_VERSION = 1
+TRAIN_CAP = 96
+TRAIN_CUBE_ALLOCATION = {
+    "PHerc1667": 42,
+    "PHerc0139": 30,
+    "PHercParis4": 24,
+}
+VAL_1667_CAP = 20
+VAL_1667_MAX_CUBES = 24
+VAL_1667_REQUIRED_LABELS = (
+    "ink",
+    "no_ink",
+    "verso",
+    "verso_fibre",
+    "air",
+)
+CACHE_VERSION = 2
 
 
 def sha256_of(path):
@@ -276,9 +296,17 @@ def load_stos_labels(path=None, verify_sha256=True, seed_only=True):
 # ---------------------------------------------------------------------------
 
 def partition_record(record):
-    """Assign one seed scribble to train, val, test or the dropped guard band."""
+    """Assign one seed scribble to a strict spatial partition."""
     if record["scroll"] in TEST_SCROLLS:
         return "test"
+    if record["scroll"] == "PHerc1667":
+        z_min = int(record["bbox_l1_min"][0])
+        z_max = int(record["bbox_l1_max"][0])
+        if z_max <= PHERC1667_Z_VAL_MAX_L1:
+            return "val_1667"
+        if z_min >= PHERC1667_Z_TRAIN_MIN_L1:
+            return "train"
+        return "guard"
     if record["scroll"] in TRAIN_SCROLLS:
         return "train"
     if record["scroll"] == VAL_SCROLL:
@@ -293,7 +321,7 @@ def partition_record(record):
 
 
 def partition_records(records):
-    partitions = {"train": [], "val": [], "test": [], "guard": []}
+    partitions = {"train": [], "val": [], "val_1667": [], "test": [], "guard": []}
     for record in records:
         partitions[partition_record(record)].append(record)
     return partitions
@@ -309,35 +337,64 @@ def assert_partition_laws(partitions, guard=GUARD_L1):
     """Enforce the zero-overlap law and the exact scroll membership."""
     train_scrolls = {record["scroll"] for record in partitions["train"]}
     val_scrolls = {record["scroll"] for record in partitions["val"]}
+    val_1667_scrolls = {record["scroll"] for record in partitions["val_1667"]}
     if not (train_scrolls == set(TRAIN_SCROLLS) | {VAL_SCROLL}):
         raise AssertionError("unexpected train scrolls: " + str(sorted(train_scrolls)))
     if not (val_scrolls == {VAL_SCROLL}):
         raise AssertionError("unexpected val scrolls: " + str(sorted(val_scrolls)))
+    if not (val_1667_scrolls == {"PHerc1667"}):
+        raise AssertionError(
+            "unexpected val_1667 scrolls: " + str(sorted(val_1667_scrolls))
+        )
+    if not partitions["val_1667"]:
+        raise AssertionError("val_1667 partition is empty")
     test_scrolls = {record["scroll"] for record in partitions["test"]}
     if not (test_scrolls == set(TEST_SCROLLS)):
         raise AssertionError("unexpected test scrolls: " + str(sorted(test_scrolls)))
     if partitions["guard"]:
         guard_scrolls = {record["scroll"] for record in partitions["guard"]}
-        if not (guard_scrolls == {VAL_SCROLL}):
-            raise AssertionError("guard band must only contain PHercParis4 records")
+        if not guard_scrolls.issubset({VAL_SCROLL, "PHerc1667"}):
+            raise AssertionError(
+                "guard band contains unexpected scrolls: " + str(sorted(guard_scrolls))
+            )
     from eval_and_audit import assert_zero_overlap
 
-    train_boxes = [
+    paris4_train_boxes = [
         _half_open_box(record)
         for record in partitions["train"]
         if record["scroll"] == VAL_SCROLL
     ]
-    val_boxes = [_half_open_box(record) for record in partitions["val"]]
-    if train_boxes and val_boxes:
-        assert_zero_overlap(train_boxes, val_boxes, guard=int(guard))
+    paris4_val_boxes = [_half_open_box(record) for record in partitions["val"]]
+    if paris4_train_boxes and paris4_val_boxes:
+        assert_zero_overlap(paris4_train_boxes, paris4_val_boxes, guard=int(guard))
+
+    pheric1667_train_boxes = [
+        _half_open_box(record)
+        for record in partitions["train"]
+        if record["scroll"] == "PHerc1667"
+    ]
+    pheric1667_val_boxes = [
+        _half_open_box(record) for record in partitions["val_1667"]
+    ]
+    if pheric1667_train_boxes and pheric1667_val_boxes:
+        assert_zero_overlap(
+            pheric1667_train_boxes, pheric1667_val_boxes, guard=int(guard)
+        )
+    guard_by_scroll = {}
+    for record in partitions["guard"]:
+        guard_by_scroll[record["scroll"]] = guard_by_scroll.get(record["scroll"], 0) + 1
     return {
         "train_scrolls": sorted(train_scrolls),
         "val_scrolls": sorted(val_scrolls),
+        "val_1667_scrolls": sorted(val_1667_scrolls),
         "test_scrolls": sorted(test_scrolls),
         "guard_scribbles_dropped": len(partitions["guard"]),
+        "guard_by_scroll": guard_by_scroll,
         "guard_l1": int(guard),
         "paris4_train_max_l1": PHERCPARIS4_Z_TRAIN_MAX_L1,
         "paris4_val_min_l1": PHERCPARIS4_Z_VAL_MIN_L1,
+        "pheric1667_val_max_l1": PHERC1667_Z_VAL_MAX_L1,
+        "pheric1667_train_min_l1": PHERC1667_Z_TRAIN_MIN_L1,
         "zero_overlap_verified": True,
     }
 
@@ -441,6 +498,14 @@ def _greedy_select(candidates, pool, max_cubes):
     return selected, remaining
 
 
+def _covered_members(candidates, plans):
+    covered = set()
+    for plan in plans:
+        key = (plan["scroll"], tuple(int(value) for value in plan["origin_l1"]))
+        covered.update(candidates[key]["members"])
+    return covered
+
+
 def plan_cubes(
     records,
     shapes_l1,
@@ -451,35 +516,47 @@ def plan_cubes(
     """Plan compact 160^3 cubes with deterministic greedy set cover.
 
     Capped partitions reserve ``positive_share`` of the budget for cubes
-    containing ink scribbles and the remainder for negative-only cubes, so
-    the three-arm training set always carries both classes.  An uncapped
-    partition (the unseen LOSO test) keeps selecting until every eligible
-    scribble is covered.
+    containing ink scribbles and the remainder for genuinely uncovered
+    negative-only cubes (``no_ink``, ``verso``, ``verso_fibre``, ``air``).
+    An uncapped partition (the unseen LOSO test) keeps selecting until
+    every eligible scribble is covered.
     """
     candidates, too_large = _candidate_coverage(records, shapes_l1, cube=cube)
-    all_indices = [i for i in range(len(records)) if i not in set(too_large)]
+    too_large_set = set(too_large)
+    all_indices = [i for i in range(len(records)) if i not in too_large_set]
     positive_indices = [i for i in all_indices if records[i]["label"] == POSITIVE_LABEL]
-    covered_by_positive = set()
-    for entry in candidates.values():
-        for member in entry["members"]:
-            if records[member]["label"] == POSITIVE_LABEL:
-                covered_by_positive.add(member)
+    negative_indices = [i for i in all_indices if records[i]["label"] != POSITIVE_LABEL]
+    selected_neg = []
     if max_cubes is None:
         selected, remaining = _greedy_select(candidates, all_indices, None)
         phase = "all"
     else:
         n_pos_cap = int(math.ceil(int(max_cubes) * float(positive_share)))
         n_neg_cap = int(max_cubes) - n_pos_cap
-        selected_pos, remaining_pos = _greedy_select(candidates, positive_indices, n_pos_cap)
-        selected_neg, remaining_neg = _greedy_select(candidates, list(remaining_pos), n_neg_cap)
+        selected_pos, _ = _greedy_select(candidates, positive_indices, n_pos_cap)
+        covered = _covered_members(candidates, selected_pos)
+        uncovered_negative = [
+            index for index in negative_indices if index not in covered
+        ]
+        selected_neg, _ = _greedy_select(
+            candidates, uncovered_negative, n_neg_cap
+        )
         selected = selected_pos + selected_neg
-        remaining = set(remaining_neg)
+        covered = _covered_members(candidates, selected)
+        remaining = set(all_indices) - covered
         free = int(max_cubes) - len(selected)
         if free > 0 and remaining:
             extra, remaining = _greedy_select(candidates, sorted(remaining), free)
             selected = selected + extra
         phase = "balanced"
-    selected.sort(key=lambda item: (item["scroll"], item["origin_l1"][0], item["origin_l1"][1], item["origin_l1"][2]))
+    selected.sort(
+        key=lambda item: (
+            item["scroll"],
+            item["origin_l1"][0],
+            item["origin_l1"][1],
+            item["origin_l1"][2],
+        )
+    )
     return {
         "phase": phase,
         "cubes": selected,
@@ -494,30 +571,149 @@ def plan_cubes(
             [records[i]["scroll"], records[i]["scribble_id"]] for i in sorted(remaining)
         ],
         "positive_share": float(positive_share),
+        "n_negative_eligible": int(len(negative_indices)),
+        "n_selected_negative_pool": int(len(selected_neg)) if max_cubes is not None else None,
+    }
+
+
+def plan_train_cubes(
+    partitions,
+    shapes_l1,
+    train_cap=TRAIN_CAP,
+    allocation=None,
+    positive_share=0.7,
+):
+    """Plan the train partition with explicit per-scroll cube budgets.
+
+    The initial allocation is 42 PHerc1667 + 30 PHerc0139 + 24
+    PHercParis4 train-z cubes.  Any slot a scroll cannot fill is offered
+    to the other scrolls in the same deterministic order, so the total
+    stays at ``train_cap`` without silently starving a scroll.
+    """
+    if allocation is None:
+        allocation = dict(TRAIN_CUBE_ALLOCATION)
+    allocation = {str(key): int(value) for key, value in allocation.items()}
+    if set(allocation) != set(TRAIN_SCROLLS) | {VAL_SCROLL}:
+        raise ValueError("train allocation must cover exactly the three train scrolls")
+    if sum(allocation.values()) != int(train_cap):
+        raise ValueError("train allocation must sum to train_cap")
+    records_by_scroll = {
+        scroll: [
+            record for record in partitions["train"] if record["scroll"] == scroll
+        ]
+        for scroll in allocation
+    }
+    plans = {}
+    for scroll in allocation:
+        plans[scroll] = plan_cubes(
+            records_by_scroll[scroll],
+            shapes_l1,
+            allocation[scroll],
+            positive_share=positive_share,
+        )
+    total = sum(len(plan["cubes"]) for plan in plans.values())
+    surplus = int(train_cap) - total
+    if surplus > 0:
+        for scroll in allocation:
+            if surplus <= 0:
+                break
+            current = len(plans[scroll]["cubes"])
+            trial_cap = allocation[scroll] + surplus
+            trial = plan_cubes(
+                records_by_scroll[scroll],
+                shapes_l1,
+                trial_cap,
+                positive_share=positive_share,
+            )
+            gained = len(trial["cubes"]) - current
+            if gained > 0:
+                allocation[scroll] = trial_cap
+                plans[scroll] = trial
+                surplus -= gained
+    cubes = []
+    for scroll in allocation:
+        cubes.extend(plans[scroll]["cubes"])
+    cubes.sort(
+        key=lambda item: (
+            item["scroll"],
+            item["origin_l1"][0],
+            item["origin_l1"][1],
+            item["origin_l1"][2],
+        )
+    )
+    scroll_cube_counts = {
+        scroll: int(len(plans[scroll]["cubes"])) for scroll in allocation
+    }
+    if len(cubes) != int(train_cap):
+        raise AssertionError(
+            "train plan placed " + str(len(cubes)) + " of " + str(train_cap) + " cubes"
+        )
+    for scroll, count in scroll_cube_counts.items():
+        if count < 15:
+            raise AssertionError(
+                "train scroll " + scroll + " has only " + str(count)
+                + " cubes (minimum 15)"
+            )
+    return {
+        "phase": "stratified_scroll_balanced",
+        "cubes": cubes,
+        "n_selected": int(len(cubes)),
+        "n_records": int(sum(len(records) for records in records_by_scroll.values())),
+        "scroll_cube_counts": scroll_cube_counts,
+        "scroll_caps": allocation,
+        "positive_share": float(positive_share),
+        "n_uncovered_eligible_records": int(
+            sum(plan["n_uncovered_eligible_records"] for plan in plans.values())
+        ),
+        "n_records_too_large": int(
+            sum(plan["n_records_too_large"] for plan in plans.values())
+        ),
+        "per_scroll": {
+            scroll: {
+                "n_records": int(len(records_by_scroll[scroll])),
+                "n_cubes": int(len(plans[scroll]["cubes"])),
+                "n_uncovered_eligible_records": int(
+                    plans[scroll]["n_uncovered_eligible_records"]
+                ),
+                "n_records_too_large": int(plans[scroll]["n_records_too_large"]),
+            }
+            for scroll in allocation
+        },
     }
 
 
 def assert_cube_split_zero_overlap(train_plans, val_plans, guard=GUARD_L1):
-    """Enforce zero-overlap between PHercParis4 train and val cube boxes."""
+    """Enforce zero-overlap between train and held-out cube boxes.
+
+    Every scroll present in both plans is checked (PHercParis4 train-z
+    versus val-z, and PHerc1667 train-z versus val_1667).  The guard is
+    applied with the same half-open convention as the scribble check.
+    """
     from eval_and_audit import assert_zero_overlap
 
-    train_boxes = []
-    for plan in train_plans:
-        if plan["scroll"] not in (VAL_SCROLL,):
-            continue
-        origin = plan["origin_l1"]
-        train_boxes.append(
-            tuple((int(origin[axis]), int(origin[axis]) + int(plan["size_l1"])) for axis in range(3))
-        )
-    val_boxes = []
-    for plan in val_plans:
-        origin = plan["origin_l1"]
-        val_boxes.append(
-            tuple((int(origin[axis]), int(origin[axis]) + int(plan["size_l1"])) for axis in range(3))
-        )
-    if train_boxes and val_boxes:
-        assert_zero_overlap(train_boxes, val_boxes, guard=int(guard))
-    return True
+    def boxes(plans, scroll):
+        result = []
+        for plan in plans:
+            if plan["scroll"] != scroll:
+                continue
+            origin = plan["origin_l1"]
+            result.append(
+                tuple(
+                    (int(origin[axis]), int(origin[axis]) + int(plan["size_l1"]))
+                    for axis in range(3)
+                )
+            )
+        return result
+
+    train_scrolls = {plan["scroll"] for plan in train_plans}
+    val_scrolls = {plan["scroll"] for plan in val_plans}
+    shared = sorted(train_scrolls & val_scrolls)
+    for scroll in shared:
+        train_boxes = boxes(train_plans, scroll)
+        val_boxes = boxes(val_plans, scroll)
+        if train_boxes and val_boxes:
+            assert_zero_overlap(train_boxes, val_boxes, guard=int(guard))
+    return {"zero_overlap_verified": True, "scrolls": shared}
 
 
 def _points_covered_mask(points, plans, scroll, cube=CUBE):
@@ -671,9 +867,57 @@ def point_coverage(records, plans, cube=CUBE):
     }
 
 
-# ---------------------------------------------------------------------------
-# Anonymous OME-Zarr reads
-# ---------------------------------------------------------------------------
+def ensure_label_coverage(
+    records,
+    plans,
+    shapes_l1,
+    labels,
+    max_cubes,
+    cube=CUBE,
+    align=ALIGN,
+):
+    """Add point-centred cubes until every requested label has cached voxels.
+
+    Used by ``val_1667`` so the held-out stratified FPR table can report
+    real ``verso``, ``verso_fibre``, and ``air`` negatives rather than
+    silently falling back to ``n = 0``.  The total plan is capped.
+    """
+    extras = []
+    coverage = point_coverage(records, plans)
+    for label in labels:
+        if coverage["by_label_covered"].get(label, 0) > 0:
+            continue
+        extra = plan_extra_cover(
+            records,
+            plans + extras,
+            shapes_l1,
+            select_labels=(label,),
+            max_extra=1,
+            per_record_limit=1,
+            cube=cube,
+            align=align,
+        )
+        extras.extend(extra["cubes"])
+        coverage = point_coverage(records, plans + extras)
+    missing = [
+        label
+        for label in labels
+        if coverage["by_label_covered"].get(label, 0) <= 0
+    ]
+    if missing:
+        raise AssertionError(
+            "held-out partition is missing cached labels: " + str(missing)
+        )
+    if len(plans) + len(extras) > int(max_cubes):
+        raise AssertionError(
+            "label coverage pushed the plan to "
+            + str(len(plans) + len(extras))
+            + " cubes (cap "
+            + str(max_cubes)
+            + ")"
+        )
+    return extras, coverage
+
 
 def https_volume_to_s3(volume_url, level=TRAIN_LEVEL):
     """Convert the verified public HTTPS volume URL to an anonymous S3 path."""
@@ -951,7 +1195,7 @@ def cache_partition_cubes(
 
 def build_cache_index(
     cache_dir=DEFAULT_CACHE_DIR,
-    train_cap=90,
+    train_cap=TRAIN_CAP,
     val_cap=48,
     test_cap=None,
     workers=8,
@@ -959,7 +1203,7 @@ def build_cache_index(
     manifest_path=None,
     force=False,
 ):
-    """End-to-end plan and cache of train, val and unseen LOSO cubes."""
+    """End-to-end plan and cache of train, held-out val, and LOSO cubes."""
     manifest = load_verified_manifest(manifest_path)
     shapes_l1, pitches = lower_bounds_from_manifest(manifest)
     records, meta = load_stos_labels(parquet_path)
@@ -967,8 +1211,30 @@ def build_cache_index(
     laws = assert_partition_laws(partitions)
     for record in records:
         record["partition"] = partition_record(record)
-    train_plans = plan_cubes(partitions["train"], shapes_l1, train_cap, positive_share=0.8)
+    train_plans = plan_train_cubes(
+        partitions, shapes_l1, train_cap=train_cap, positive_share=0.7
+    )
     val_plans = plan_cubes(partitions["val"], shapes_l1, val_cap, positive_share=0.75)
+    val_1667_plans = plan_cubes(
+        partitions["val_1667"],
+        shapes_l1,
+        VAL_1667_CAP,
+        positive_share=0.5,
+    )
+    val_1667_extras, val_1667_coverage = ensure_label_coverage(
+        partitions["val_1667"],
+        val_1667_plans["cubes"],
+        shapes_l1,
+        VAL_1667_REQUIRED_LABELS,
+        max_cubes=VAL_1667_MAX_CUBES,
+    )
+    val_1667_plans["cubes"].extend(val_1667_extras)
+    val_1667_extra = {
+        "cubes": val_1667_extras,
+        "n_extra_cubes": int(len(val_1667_extras)),
+        "required_labels": list(VAL_1667_REQUIRED_LABELS),
+        "coverage": val_1667_coverage,
+    }
     test_plans = plan_cubes(partitions["test"], shapes_l1, test_cap, positive_share=0.5)
     val_extra = plan_extra_cover(
         partitions["val"],
@@ -988,13 +1254,24 @@ def build_cache_index(
         per_record_limit=6,
     )
     test_plans["cubes"].extend(test_extra["cubes"])
-    assert_cube_split_zero_overlap(train_plans["cubes"], val_plans["cubes"], guard=GUARD_L1)
-    extras = {"train": None, "val": val_extra, "test": test_extra}
+    assert_cube_split_zero_overlap(
+        train_plans["cubes"], val_plans["cubes"], guard=GUARD_L1
+    )
+    assert_cube_split_zero_overlap(
+        train_plans["cubes"], val_1667_plans["cubes"], guard=GUARD_L1
+    )
+    extras = {
+        "train": None,
+        "val": val_extra,
+        "val_1667": val_1667_extra,
+        "test": test_extra,
+    }
     all_cubes = []
     plan_summary = {}
     for partition, plan in (
         ("train", train_plans),
         ("val", val_plans),
+        ("val_1667", val_1667_plans),
         ("test", test_plans),
     ):
         if force:
@@ -1040,9 +1317,13 @@ def build_cache_index(
         "model_crop": MODEL_CROP,
         "train_cap": int(train_cap),
         "val_cap": int(val_cap),
+        "val_1667_cap": int(VAL_1667_CAP),
+        "val_1667_max_cubes": int(VAL_1667_MAX_CUBES),
         "test_cap": test_cap,
         "workers": int(workers),
         "splits": laws,
+        "train_scroll_cube_counts": dict(train_plans["scroll_cube_counts"]),
+        "train_scroll_caps": dict(train_plans["scroll_caps"]),
         "plan_summary": plan_summary,
         "partition_record_counts": {
             key: int(len(value)) for key, value in partitions.items()
@@ -1060,7 +1341,8 @@ def build_cache_index(
         "cubes": all_cubes,
         "notes": [
             "Only grown == False human seed scribbles are used.",
-            "PHercParis4 train-z and val-z are separated by a 64-voxel level-1 guard band.",
+            "Train/val and train/val_1667 cube boxes are checked with a 64-voxel guard.",
+            "PHerc1667 lower-z val_1667 holds out all five seed label classes.",
             "All unseen LOSO test cubes are cached, including negative-only cubes.",
             "Raw stos_cache is excluded from Google Drive sync and from git.",
         ],

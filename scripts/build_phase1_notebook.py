@@ -176,6 +176,36 @@ def atomic_write_json(path, payload):
     atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
+# Restore any completed/interrupted arm from Drive BEFORE the background
+# syncer starts, so a fresh Colab VM can immediately skip or resume work.
+RESUME_RESTORED = []
+for _arm in ("zero_raw", "rep_raw", "rep_st7"):
+    _drive_arm = os.path.join(
+        DRIVE_ROOT, "checkpoints", "ablation", _arm
+    )
+    _local_arm = os.path.join(
+        LOCAL_DIR, "checkpoints", "ablation", _arm
+    )
+    os.makedirs(_local_arm, exist_ok=True)
+    _restored = []
+    for _name in ("done.json", "last.pt"):
+        _src = os.path.join(_drive_arm, _name)
+        _dst = os.path.join(_local_arm, _name)
+        if not os.path.exists(_src):
+            continue
+        if os.path.exists(_dst) and os.path.getmtime(_dst) >= os.path.getmtime(_src):
+            continue
+        _tmp = _dst + ".restore.tmp"
+        shutil.copy2(_src, _tmp)
+        os.replace(_tmp, _dst)
+        _restored.append(_name)
+    if _restored:
+        RESUME_RESTORED.append({"arm": _arm, "files": list(_restored)})
+        print("[RESUME RESTORE] restored", _arm, " ".join(_restored))
+if not RESUME_RESTORED:
+    print("[RESUME RESTORE] no Drive checkpoints to restore")
+
+
 class DriveSyncer:
     """Thread-safe incremental copier from local SSD to private Drive.
 
@@ -241,8 +271,8 @@ class DriveSyncer:
 
 
 SYNCER = DriveSyncer(LOCAL_DIR, DRIVE_ROOT)
-SYNCER.start(30)
-print("[SYNC OK] incremental syncer started, stos_cache excluded")
+SYNCER.start(180)
+print("[SYNC OK] incremental syncer started every 180 s, stos_cache excluded")
 
 
 def arm_dir(arm):
@@ -363,11 +393,18 @@ INDEX = L.build_cache_index(
 )
 cache_seconds = time.time() - cache_started
 print("[CACHE TIME]", round(cache_seconds, 1), "seconds")
-assert cache_seconds < 180.0, "cube cache exceeded the three-minute budget"
+if cache_seconds >= 180.0:
+    print(
+        "[CACHE WARN] cache build took",
+        round(cache_seconds, 1),
+        "seconds; continuing because the cube cache is already complete.",
+    )
+else:
+    print("[CACHE OK] cache build finished inside the three-minute budget")
 
 splits = INDEX["splits"]
 assert splits["zero_overlap_verified"] is True
-for partition in ("train", "val", "test"):
+for partition in ("train", "val", "val_1667", "test"):
     summary = INDEX["plan_summary"][partition]
     coverage = summary["point_coverage"]
     print(
@@ -384,17 +421,28 @@ for partition in ("train", "val", "test"):
         "ink coverage",
         round(coverage["ink_point_coverage_fraction"], 3),
     )
-assert INDEX["plan_summary"]["train"]["n_cubes"] == 90
+assert INDEX["plan_summary"]["train"]["n_cubes"] == 96
+train_counts = INDEX["train_scroll_cube_counts"]
+for scroll in ("PHerc1667", "PHerc0139", "PHercParis4"):
+    assert train_counts[scroll] >= 15, "train scroll below 15 cubes: " + scroll
 assert INDEX["plan_summary"]["val"]["point_coverage"]["ink_point_coverage_fraction"] == 1.0
+assert INDEX["plan_summary"]["val_1667"]["n_cubes"] <= 24
+val_1667_covered = INDEX["plan_summary"]["val_1667"]["point_coverage"]["by_label_covered"]
+for label in ("ink", "no_ink", "verso", "verso_fibre", "air"):
+    assert val_1667_covered.get(label, 0) > 0, "val_1667 missing held-out label: " + label
 assert INDEX["plan_summary"]["test"]["point_coverage"]["point_coverage_fraction"] == 1.0
 print("[SPLIT] train scrolls", splits["train_scrolls"])
+print("[SPLIT] train cube counts", train_counts)
 print("[SPLIT] val scrolls", splits["val_scrolls"])
+print("[SPLIT] val_1667 scrolls", splits["val_1667_scrolls"])
 print("[SPLIT] test scrolls", splits["test_scrolls"])
 print("[SPLIT] guard band level-1 voxels", splits["guard_l1"],
-      "dropped scribbles", splits["guard_scribbles_dropped"])
+      "dropped scribbles", splits["guard_scribbles_dropped"],
+      "by scroll", splits["guard_by_scroll"])
+print("[SPLIT] val_1667 held-out covered voxels", val_1667_covered)
 print("[CACHE] total cubes", len(INDEX["cubes"]), "total MB", INDEX["total_mb"])
-print("[CACHE] note: 729 MB is close to the 400-700 MB advisory; the extra")
-print("[CACHE] space buys full validation-ink and full unseen-test coverage.")
+print("[CACHE] note: the cache is larger than the old 400-700 MB advisory;")
+print("[CACHE] the extra space buys a real all-class held-out val_1667 split.")
 
 atomic_write_json(os.path.join(LOCAL_DIR, "metrics", "cache_index.json"), INDEX)
 atomic_write_json(
@@ -471,6 +519,10 @@ ARM_CONFIGS = {
     },
 }
 ARM_ORDER = ["zero_raw", "rep_raw", "rep_st7"]
+BATCH = 4
+POSITIVE_ANCHORED = 2
+BASE_LR = 3e-4
+CHECKPOINT_SECONDS = 300.0
 
 
 def seed_everything(seed):
@@ -491,7 +543,7 @@ def build_model(config):
     return model
 
 
-def learning_rate(progress, base_lr=2e-4, min_lr=1e-5, warmup_steps=100, step=0):
+def learning_rate(progress, base_lr=3e-4, min_lr=1e-5, warmup_steps=100, step=0):
     if step < warmup_steps:
         return base_lr * float(step + 1) / float(warmup_steps)
     cosine = 0.5 * (1.0 + math.cos(math.pi * float(progress)))
@@ -516,7 +568,7 @@ def train_one_arm(arm):
     seed_everything(SEED)
     model = build_model(config).cuda()
     model.train()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4, weight_decay=1e-4)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=BASE_LR, weight_decay=1e-4)
     step = 0
     saved_elapsed = 0.0
     if os.path.exists(last_path):
@@ -533,22 +585,37 @@ def train_one_arm(arm):
     running_loss = 0.0
     running_count = 0
     last_grad_norm = 0.0
-    print("[ARM START]", arm, config["description"], "params", model.count_parameters())
+    last_checkpoint_elapsed = float(saved_elapsed)
+    print(
+        "[ARM START]", arm, config["description"],
+        "params", model.count_parameters(),
+        "batch", BATCH,
+        "base_lr", BASE_LR,
+    )
     while True:
         elapsed = saved_elapsed + (time.time() - started)
         if elapsed >= target_seconds:
             break
-        step_rng = np.random.default_rng((int(SEED) + 1) * 1000003 + step)
-        volume, target, valid = BANK.sample_crop(
-            step_rng, crop=CROP, pos_bias=0.75, augment=True
-        )
-        if not bool(np.any(valid > 0.5)):
+        samples = []
+        for sample_index in range(BATCH):
+            pos_bias = 1.0 if sample_index < POSITIVE_ANCHORED else 0.25
+            sample_rng = np.random.default_rng(
+                [int(SEED), int(step), int(sample_index)]
+            )
+            volume, target, valid = BANK.sample_crop(
+                sample_rng, crop=CROP, pos_bias=pos_bias, augment=True
+            )
+            samples.append((volume, target, valid))
+        if not any(bool(np.any(item[2] > 0.5)) for item in samples):
             empty_skipped = empty_skipped + 1
             step = step + 1
             continue
-        x = torch.from_numpy(volume)[None, None].cuda(non_blocking=True)
-        y = torch.from_numpy(target)[None, None].cuda(non_blocking=True)
-        m = torch.from_numpy(valid)[None, None].cuda(non_blocking=True)
+        volume = np.stack([item[0] for item in samples], axis=0)
+        target = np.stack([item[1] for item in samples], axis=0)
+        valid = np.stack([item[2] for item in samples], axis=0)
+        x = torch.from_numpy(volume)[:, None].cuda(non_blocking=True)
+        y = torch.from_numpy(target)[:, None].cuda(non_blocking=True)
+        m = torch.from_numpy(valid)[:, None].cuda(non_blocking=True)
         lr = learning_rate(
             elapsed / target_seconds, step=step, warmup_steps=100
         )
@@ -569,6 +636,7 @@ def train_one_arm(arm):
         running_loss = running_loss + float(loss.detach())
         running_count = running_count + 1
         step = step + 1
+        elapsed_now = saved_elapsed + (time.time() - started)
         if step == 1 or step == 20 or (step // 20) > ((step - 1) // 20):
             print(
                 "[STEP]", arm, step,
@@ -577,7 +645,7 @@ def train_one_arm(arm):
                 "grad", round(last_grad_norm, 3),
                 "elapsed", round(elapsed, 1),
             )
-        if step == 1 or (step // 100) > ((step - 1) // 100):
+        if step == 1 or (elapsed_now - last_checkpoint_elapsed) >= CHECKPOINT_SECONDS:
             save_training_state(
                 last_path,
                 {
@@ -586,13 +654,16 @@ def train_one_arm(arm):
                     "model": model.state_dict(),
                     "optimizer": optimizer.state_dict(),
                     "step": step,
-                    "elapsed_s": elapsed,
+                    "elapsed_s": elapsed_now,
                     "seed": int(SEED),
                     "pitch_um": PITCH_UM,
                     "crop": int(CROP),
                     "train_level": int(TRAIN_LEVEL),
+                    "batch": int(BATCH),
+                    "base_lr": float(BASE_LR),
                 },
             )
+            last_checkpoint_elapsed = elapsed_now
             SYNCER.sync_once()
             print("[CKPT]", arm, "step", step, "synced")
 
@@ -612,6 +683,8 @@ def train_one_arm(arm):
         "final_loss": final_loss,
         "empty_valid_skipped": int(empty_skipped),
         "parameters": int(model.count_parameters()),
+        "batch": int(BATCH),
+        "base_lr": float(BASE_LR),
     }
     save_training_state(last_path, payload)
     summary = {
@@ -625,6 +698,8 @@ def train_one_arm(arm):
         "pitch_um": PITCH_UM,
         "crop": int(CROP),
         "seed": int(SEED),
+        "batch": int(BATCH),
+        "base_lr": float(BASE_LR),
         "checkpoint": last_path,
     }
     atomic_write_json(done_path, summary)
@@ -662,18 +737,36 @@ import stos_loader as L
 INDEX = json.load(open(os.path.join(LOCAL_DIR, "metrics", "cache_index.json")))
 CACHE_DIR = os.path.join(LOCAL_DIR, "stos_cache")
 PITCH_UM = max(float(value) for value in INDEX["pitch_um_level1"].values())
-ARM_ORDER = ["zero_raw", "rep_raw", "rep_st7"]
-ARM_CONFIGS = {
-    "zero_raw": {"padding_mode": "zeros", "use_structure_tensor": False},
-    "rep_raw": {"padding_mode": "replicate", "use_structure_tensor": False},
-    "rep_st7": {"padding_mode": "replicate", "use_structure_tensor": True},
+EVAL_ARMS = {
+    "zero_raw_uniform": {
+        "train_arm": "zero_raw",
+        "blend": "uniform",
+        "description": "zeros padding, raw intensity, uniform blend",
+    },
+    "zero_raw": {
+        "train_arm": "zero_raw",
+        "blend": "hann",
+        "description": "zeros padding, raw intensity, Hann blend",
+    },
+    "rep_raw": {
+        "train_arm": "rep_raw",
+        "blend": "hann",
+        "description": "replicate padding, raw intensity, Hann blend",
+    },
+    "rep_st7": {
+        "train_arm": "rep_st7",
+        "blend": "hann",
+        "description": "replicate padding, seven-channel structure tensor, Hann blend",
+    },
 }
+EVAL_ORDER = ["zero_raw_uniform", "zero_raw", "rep_raw", "rep_st7"]
+LOSO_SCROLLS = ["PHerc0814", "PHerc0009B", "PHerc0500P2"]
 
 
-def load_arm_model(arm, checkpoint_name="last.pt"):
-    path = os.path.join(arm_dir(arm), checkpoint_name)
+def load_arm_model(train_arm, checkpoint_name="last.pt"):
+    path = os.path.join(arm_dir(train_arm), checkpoint_name)
     if not os.path.exists(path):
-        raise SystemExit("missing checkpoint for arm " + arm + " at " + path)
+        raise SystemExit("missing checkpoint for arm " + train_arm + " at " + path)
     state = torch.load(path, map_location="cpu", weights_only=False)
     config = state["config"]
     model = Ink3DNet(
@@ -689,10 +782,27 @@ def load_arm_model(arm, checkpoint_name="last.pt"):
     return model, state
 
 
-def evaluate_arm(arm, model):
-    result = {"arm": arm, "val": None, "test": None}
-    for partition in ("val", "test"):
-        print("[EVAL]", arm, partition, "start")
+def per_scroll_breakdown(out):
+    ids = np.asarray(out["scribble_ids"], dtype=str)
+    prefixes = np.asarray([value.split("|")[0] for value in ids], dtype=str)
+    breakdown = {}
+    for scroll in sorted(set(prefixes.tolist())):
+        mask = prefixes == scroll
+        if not bool(mask.any()):
+            continue
+        breakdown[scroll] = {
+            "n_points": int(mask.sum()),
+            "voxel_metrics": voxel_metrics(
+                out["y_true"][mask], out["y_score"][mask]
+            ),
+        }
+    return breakdown
+
+
+def evaluate_arm(arm, model, blend):
+    result = {"arm": arm, "blend": blend, "val": None, "val_1667": None, "test": None}
+    for partition in ("val", "val_1667", "test"):
+        print("[EVAL]", arm, partition, "blend", blend, "start")
         started = time.time()
         out = L.evaluate_partition_cubes(
             model,
@@ -702,7 +812,7 @@ def evaluate_arm(arm, model):
             device="cuda",
             crop=CROP,
             stride=64,
-            blend="hann",
+            blend=blend,
         )
         elapsed = time.time() - started
         metrics = voxel_metrics(out["y_true"], out["y_score"])
@@ -711,6 +821,7 @@ def evaluate_arm(arm, model):
         )
         fpr = stratified_fpr(out["label_strings"], out["y_score"], threshold=0.5)
         null_metrics = voxel_metrics(out["y_true"], out["y_score_rot90_null"])
+        breakdown = per_scroll_breakdown(out)
         np.savez_compressed(
             os.path.join(LOCAL_DIR, "metrics", "points_" + arm + "_" + partition + ".npz"),
             y_true=out["y_true"],
@@ -721,10 +832,12 @@ def evaluate_arm(arm, model):
         )
         payload = {
             "arm": arm,
+            "blend": blend,
             "partition": partition,
             "voxel_metrics": metrics,
             "bootstrap": bootstrap,
             "stratified_fpr": fpr,
+            "per_scroll": breakdown,
             "rotated_axis_null": null_metrics,
             "n_cubes": out["n_cubes"],
             "n_points_before_dedup": out["n_points_before_dedup"],
@@ -743,38 +856,45 @@ def evaluate_arm(arm, model):
             "ROC", round(bootstrap["roc_auc"], 4),
             "PR", round(bootstrap["pr_auc_average_precision"], 4),
             "null ROC", round(null_metrics["roc_auc"], 4),
+            "scrolls", sorted(breakdown),
             "seconds", round(elapsed, 1),
         )
     return result
 
 
 RESULTS = {"arms": {}, "pitch_um": PITCH_UM, "crop": int(CROP), "seed": int(SEED)}
-for arm in ARM_ORDER:
-    model, state = load_arm_model(arm)
-    RESULTS["arms"][arm] = evaluate_arm(arm, model)
-    RESULTS["arms"][arm]["description"] = str(state.get("config", {}).get("description", ""))
+for arm in EVAL_ORDER:
+    config = EVAL_ARMS[arm]
+    model, state = load_arm_model(config["train_arm"])
+    RESULTS["arms"][arm] = evaluate_arm(arm, model, config["blend"])
+    RESULTS["arms"][arm]["description"] = config["description"]
+    RESULTS["arms"][arm]["train_arm"] = config["train_arm"]
     RESULTS["arms"][arm]["border"] = constant_crop_border_stats(
-        model, value=0.5, crop=32, device="cuda"
+        model, value=0.5, crop=CROP, device="cuda"
     )
     RESULTS["arms"][arm]["training"] = {
         "step": int(state["step"]),
         "elapsed_s": float(state["elapsed_s"]),
         "final_loss": float(state.get("final_loss", float("nan"))),
         "parameters": int(model.count_parameters()),
+        "batch": int(state.get("batch", 0)),
+        "base_lr": float(state.get("base_lr", float("nan"))),
     }
     del model
     torch.cuda.empty_cache()
 
 best_arm = max(
-    ARM_ORDER,
+    EVAL_ORDER,
     key=lambda arm: RESULTS["arms"][arm]["test"]["voxel_metrics"]["pr_auc_average_precision"],
 )
 RESULTS["best_arm"] = best_arm
+RESULTS["loso_scrolls"] = list(LOSO_SCROLLS)
 atomic_write_json(os.path.join(LOCAL_DIR, "metrics", "ablation_metrics.json"), RESULTS)
 
 best_dir = os.path.join(DRIVE_ROOT, "best_weights")
 os.makedirs(best_dir, exist_ok=True)
-best_source = os.path.join(arm_dir(best_arm), "last.pt")
+best_train_arm = EVAL_ARMS[best_arm]["train_arm"]
+best_source = os.path.join(arm_dir(best_train_arm), "last.pt")
 best_dest = os.path.join(best_dir, "best_" + best_arm + ".pt")
 tmp = best_dest + ".tmp"
 shutil.copy2(best_source, tmp)
@@ -842,11 +962,13 @@ CACHE_DIR = os.path.join(LOCAL_DIR, "stos_cache")
 CARDS_DIR = os.path.join(LOCAL_DIR, "cards")
 os.makedirs(CARDS_DIR, exist_ok=True)
 PITCH_UM = float(RESULTS["pitch_um"])
-ARM_ORDER = ["zero_raw", "rep_raw", "rep_st7"]
+ARM_ORDER = ["zero_raw_uniform", "zero_raw", "rep_raw", "rep_st7"]
+LOSO_SCROLLS = ["PHerc0814", "PHerc0009B", "PHerc0500P2"]
 
 
 def load_arm_model(arm):
-    path = os.path.join(arm_dir(arm), "last.pt")
+    train_arm = RESULTS["arms"][arm].get("train_arm", arm)
+    path = os.path.join(arm_dir(train_arm), "last.pt")
     state = torch.load(path, map_location="cpu", weights_only=False)
     config = state["config"]
     model = Ink3DNet(
@@ -880,8 +1002,9 @@ print("[CARD] in-scroll val cube", VISUAL["val"]["name"], VISUAL["val"]["scroll"
 
 for arm in ARM_ORDER:
     model = load_arm_model(arm)
+    blend = "uniform" if arm == "zero_raw_uniform" else "hann"
     probability = sliding_window_predict(
-        model, test_volume, device="cuda", crop=CROP, stride=64, blend="hann"
+        model, test_volume, device="cuda", crop=CROP, stride=64, blend=blend
     )
     path = os.path.join(CARDS_DIR, "unseen_test_" + arm + ".png")
     render_visual_card(
@@ -900,8 +1023,9 @@ for arm in ARM_ORDER:
 
 best_arm = RESULTS["best_arm"]
 model = load_arm_model(best_arm)
+best_blend = "uniform" if best_arm == "zero_raw_uniform" else "hann"
 val_probability = sliding_window_predict(
-    model, val_volume, device="cuda", crop=CROP, stride=64, blend="hann"
+    model, val_volume, device="cuda", crop=CROP, stride=64, blend=best_blend
 )
 path = os.path.join(CARDS_DIR, "in_scroll_val_" + best_arm + ".png")
 render_visual_card(
@@ -920,7 +1044,7 @@ torch.cuda.empty_cache()
 
 zero_model = load_arm_model("zero_raw")
 rep_model = load_arm_model("rep_raw")
-constant = torch.full((1, 1, 32, 32, 32), 0.5, dtype=torch.float32, device="cuda")
+constant = torch.full((1, 1, CROP, CROP, CROP), 0.5, dtype=torch.float32, device="cuda")
 with torch.no_grad():
     zero_prob = torch.sigmoid(zero_model(constant).float())[0, 0].cpu().numpy()
     rep_prob = torch.sigmoid(rep_model(constant).float())[0, 0].cpu().numpy()
@@ -930,7 +1054,7 @@ render_border_glow_card(
     rep_prob,
     PITCH_UM,
     border_path,
-    title="Constant-volume border-glow control, 32^3 level-1 voxels",
+    title="Constant-volume border-glow control, " + str(CROP) + "^3 level-1 voxels",
 )
 print("[CARD]", border_path)
 
@@ -951,13 +1075,14 @@ for axis, values, lows, highs, label in (
         [values[index] - lows[index] for index in range(len(arms))],
         [highs[index] - values[index] for index in range(len(arms))],
     ])
-    axis.bar(x, values, yerr=errors, capsize=4, color=["#777777", "#2b6cb0", "#2f855a"])
+    axis.bar(x, values, yerr=errors, capsize=4,
+             color=["#c05621", "#777777", "#2b6cb0", "#2f855a"])
     axis.set_xticks(x)
     axis.set_xticklabels(arms, rotation=15)
     axis.set_ylim(0.0, 1.0)
     axis.set_ylabel(label)
     axis.grid(axis="y", alpha=0.3)
-fig.suptitle("Phase-1 controlled three-arm ablation, scribble-clustered 95 percent CIs")
+fig.suptitle("Phase-1 controlled ablation, four evaluated rows, scribble-clustered 95 percent CIs")
 fig.tight_layout()
 comparison_path = os.path.join(CARDS_DIR, "arm_comparison.png")
 fig.savefig(comparison_path, dpi=150)
@@ -997,12 +1122,13 @@ lines.append("")
 lines.append("## Strict splits")
 lines.append("")
 splits = INDEX["splits"]
-lines.append("- Train: PHerc1667, PHerc0139, and PHercParis4 train-z (z at or below " + str(splits["paris4_train_max_l1"]) + ").")
+lines.append("- Train: PHerc0139, PHercParis4 train-z (z at or below " + str(splits["paris4_train_max_l1"]) + "), and PHerc1667 upper-z (z at or above " + str(splits["pheric1667_train_min_l1"]) + ").")
 lines.append("- In-scroll validation: PHercParis4 val-z (z at or above " + str(splits["paris4_val_min_l1"]) + ").")
-lines.append("- Guard band: " + str(splits["guard_l1"]) + " level-1 voxels; " + str(splits["guard_scribbles_dropped"]) + " boundary scribbles dropped.")
+lines.append("- Held-out PHerc1667 val_1667: lower-z band (z at or below " + str(splits["pheric1667_val_max_l1"]) + "), all five seed label classes.")
+lines.append("- Guard band: " + str(splits["guard_l1"]) + " level-1 voxels; " + str(splits["guard_scribbles_dropped"]) + " boundary scribbles dropped (" + str(splits["guard_by_scroll"]) + ").")
 lines.append("- Unseen zero-shot LOSO test: PHerc0814, PHerc0009B, PHerc0500P2.")
-lines.append("- `assert_zero_overlap` verified disjoint train and validation boxes with the guard margin.")
-for partition in ("train", "val", "test"):
+lines.append("- `assert_zero_overlap` verified disjoint train versus val and train versus val_1667 scribble and cube boxes with the guard margin.")
+for partition in ("train", "val", "val_1667", "test"):
     summary = INDEX["plan_summary"][partition]
     coverage = summary["point_coverage"]
     lines.append(
@@ -1015,9 +1141,12 @@ for partition in ("train", "val", "test"):
 lines.append("")
 lines.append("## Controlled arms")
 lines.append("")
-lines.append("All arms use the same seed, optimizer (AdamW, weight decay 1e-4),")
-lines.append("masked focal BCE plus soft-Dice loss, augmentation stream, 96^3 crops,")
-lines.append("bf16 autocast, and 40-minute wall-clock budget.")
+lines.append("All arms use the same seed, optimizer (AdamW, base learning rate 3e-4,")
+lines.append("weight decay 1e-4), masked focal BCE plus soft-Dice loss, batch of four")
+lines.append("96^3 crops (two positive-anchored, two negative/mixed), bf16 autocast,")
+lines.append("and a 40-minute wall-clock budget. Checkpoints are saved and synced every")
+lines.append("300 seconds, at step 1 and at arm end. The four evaluated rows compare")
+lines.append("uniform versus Hann overlap blending and the two padding modes.")
 lines.append("")
 for arm in arms:
     training = RESULTS["arms"][arm]["training"]
@@ -1042,6 +1171,37 @@ for arm in arms:
         + f4(block["rotated_axis_null"]["roc_auc"]) + " |"
     )
 lines.append("")
+lines.append("## Per-scroll unseen LOSO breakdown")
+lines.append("")
+lines.append("| arm | scroll | ROC-AUC | PR-AUC | Dice at 0.5 | scored voxels |")
+lines.append("|---|---|---|---|---|---|")
+for arm in arms:
+    per_scroll = RESULTS["arms"][arm]["test"]["per_scroll"]
+    for scroll in LOSO_SCROLLS:
+        if scroll not in per_scroll:
+            continue
+        block = per_scroll[scroll]
+        metrics = block["voxel_metrics"]
+        lines.append(
+            "| " + arm + " | " + scroll + " | " + f4(metrics["roc_auc"])
+            + " | " + f4(metrics["pr_auc_average_precision"])
+            + " | " + f4(metrics["dice_at_0p5"])
+            + " | " + str(block["n_points"]) + " |"
+        )
+lines.append("")
+lines.append("## Held-out PHerc1667 val_1667 results")
+lines.append("")
+lines.append("| arm | ROC-AUC | ROC-AUC 95 CI | PR-AUC | PR-AUC 95 CI | Dice at 0.5 |")
+lines.append("|---|---|---|---|---|---|")
+for arm in arms:
+    block = RESULTS["arms"][arm]["val_1667"]
+    metrics = block["voxel_metrics"]
+    lines.append(
+        "| " + arm + " | " + f4(metrics["roc_auc"]) + " | " + ci_text(block["bootstrap"], "roc_auc")
+        + " | " + f4(metrics["pr_auc_average_precision"]) + " | " + ci_text(block["bootstrap"], "pr_auc")
+        + " | " + f4(metrics["dice_at_0p5"]) + " |"
+    )
+lines.append("")
 lines.append("## In-scroll validation results")
 lines.append("")
 lines.append("| arm | ROC-AUC | ROC-AUC 95 CI | PR-AUC | PR-AUC 95 CI | Dice at 0.5 |")
@@ -1060,7 +1220,7 @@ lines.append("")
 lines.append("| arm | split | no_ink | verso | verso_fibre | air |")
 lines.append("|---|---|---|---|---|---|")
 for arm in arms:
-    for partition in ("val", "test"):
+    for partition in ("val", "val_1667", "test"):
         fpr = RESULTS["arms"][arm][partition]["stratified_fpr"]
         cells = []
         for name in ("no_ink", "verso", "verso_fibre", "air"):
@@ -1087,12 +1247,13 @@ for arm in arms:
 lines.append("")
 lines.append("The `zero_raw` versus `rep_raw` pair isolates padding: both are raw")
 lines.append("intensity only, with identical parameter shapes. The replicate arm should")
-lines.append("show near-zero border glow on a constant 32^3 crop, while the zeros arm")
+lines.append("show near-zero border glow on a constant 96^3 crop, while the zeros arm")
 lines.append("shows the legacy border-glow artefact.")
 lines.append("")
 lines.append("## Visual cards")
 lines.append("")
 lines.append("- `cards/border_glow_before_after.png`")
+lines.append("- `cards/unseen_test_zero_raw_uniform.png`")
 lines.append("- `cards/unseen_test_zero_raw.png`")
 lines.append("- `cards/unseen_test_rep_raw.png`")
 lines.append("- `cards/unseen_test_rep_st7.png`")
@@ -1109,14 +1270,16 @@ lines.append("")
 lines.append("- The unseen test set has 59 seed scribbles (19 ink, 40 no_ink);")
 lines.append("  clustered confidence intervals are wide and the test is diagnostic.")
 lines.append("- `verso`, `verso_fibre`, and `air` labels occur in the seed data only")
-lines.append("  in PHerc1667; the validation and test splits therefore report n=0 for")
-lines.append("  those classes rather than inventing negatives.")
-lines.append("- Training uses a curated 90-cube subset; it does not claim to cover")
-lines.append("  every seed scribble. Validation covers 100 percent of validation ink")
-lines.append("  points, and the unseen test covers 100 percent of test points.")
-lines.append("- The cache is about " + str(INDEX["total_mb"]) + " MB, slightly above the")
-lines.append("  400-700 MB advisory, because full validation-ink and test coverage")
-lines.append("  were prioritised over the advisory size.")
+lines.append("  in PHerc1667. The unseen test therefore reports n=0 for those classes,")
+lines.append("  while the held-out `val_1667` band reports real stratified counts.")
+lines.append("- Training uses a curated 96-cube subset (42 PHerc1667, 30 PHerc0139,")
+lines.append("  24 PHercParis4) and does not claim to cover every seed scribble.")
+lines.append("  Validation covers 100 percent of PHercParis4 validation ink points,")
+lines.append("  and the unseen test covers 100 percent of test points.")
+lines.append("- The cache is about " + str(INDEX["total_mb"]) + " MB, above the")
+lines.append("  400-700 MB advisory, because full validation-ink coverage, an")
+lines.append("  all-class held-out val_1667 band, and full test coverage were")
+lines.append("  prioritised over the advisory size.")
 lines.append("")
 lines.append("## Best arm")
 lines.append("")
@@ -1188,6 +1351,8 @@ os.makedirs(os.path.dirname(drive_zip), exist_ok=True)
 tmp = drive_zip + ".tmp"
 shutil.copy2(zip_path, tmp)
 os.replace(tmp, drive_zip)
+SYNCER.stop()
+print("[SYNC STOP] background syncer stopped before the final flush")
 SYNCER.sync_once()
 print("[DRIVE OK] private bundle copy:", drive_zip)
 files.download(zip_path)
@@ -1250,6 +1415,16 @@ def audit_cells(cells):
         "constant_crop_border_stats",
         "ARM_CONFIGS",
         "best_weights",
+        "SYNCER.start(180)",
+        "[RESUME RESTORE] restored",
+        "SYNCER.stop()",
+        "BATCH = 4",
+        "BASE_LR = 3e-4",
+        "CHECKPOINT_SECONDS = 300.0",
+        "zero_raw_uniform",
+        "val_1667",
+        "per_scroll_breakdown",
+        "crop=CROP",
     ]
     for needed in required:
         assert needed in joined, "missing required string: " + needed

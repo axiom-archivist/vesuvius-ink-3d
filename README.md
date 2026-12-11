@@ -8,10 +8,14 @@ six-scroll human 3D scribble dataset** (`scrollprize/datasets`, prefix
 `stos`). It ships:
 
 - a live-verified dataset probe with exact SHA-256 checks;
-- a strict spatial/LOSO loader and a compact level-1 cube cache;
-- a controlled three-arm padding/structure-tensor ablation;
-- clustered confidence intervals, stratified false-positive rates, a
-  rotated-axis null, and a constant-volume border-glow test;
+- a strict spatial/LOSO loader and a compact level-1 cube cache, including
+  a 42/30/24 per-scroll stratified 96-cube train plan and a held-out
+  PHerc1667 `val_1667` band with all five seed label classes;
+- a controlled three-arm padding/structure-tensor ablation evaluated as
+  four rows (`zero_raw_uniform`, `zero_raw`, `rep_raw`, `rep_st7`);
+- clustered confidence intervals, per-scroll LOSO breakdowns, stratified
+  false-positive rates, a rotated-axis null, and a constant-volume
+  border-glow test at crop 96;
 - a 100% self-contained Colab Pro (L4) notebook with exactly eight
   pure-Python code cells, where every `src/` file and the verified STOS
   manifest are embedded byte-identically.
@@ -39,13 +43,13 @@ repository clones):
 | Cell | Role |
 |---|---|
 | 1 | GPU/L4 guard; install only missing pinned runtime dependencies |
-| 2 | Private Drive mount; thread-safe atomic incremental syncer; per-arm resume |
+| 2 | Private Drive mount; restore `checkpoints/ablation/*` from Drive before the 180 s thread-safe atomic incremental syncer starts; per-arm resume |
 | 3 | Unpack embedded sources byte-identically; run `AUDIT PASS drift=0` gate |
 | 4 | Anonymous verified STOS download; exact SHA-256 asserts; strict splits; 160³ level-1 cube cache |
-| 5 | Three-arm sequential ablation (`zero_raw`, `rep_raw`, `rep_st7`), 40 minutes each |
-| 6 | Zero-shot LOSO + in-scroll evaluation; clustered 95% CIs; stratified FPR; null; border test |
-| 7 | Four-panel unseen-scroll cards, before/after border-glow card, `ABLATION_REPORT.md` |
-| 8 | `Vesuvius_Ink3D_Phase1_bundle.zip` with metrics, report, PNGs, `SHA256SUMS` |
+| 5 | Three-arm sequential ablation (`zero_raw`, `rep_raw`, `rep_st7`), batch 4 at `base_lr=3e-4`, 300 s checkpoints, 40 minutes each |
+| 6 | Four-row evaluation (`zero_raw_uniform`, `zero_raw`, `rep_raw`, `rep_st7`) over `val`, `val_1667`, `test`; per-scroll LOSO breakdown; clustered 95% CIs; stratified FPR; null; 96³ border test |
+| 7 | Four-panel unseen-scroll cards, 96³ before/after border-glow card, `ABLATION_REPORT.md` with 4-row, per-scroll LOSO, `val_1667`, and FPR tables |
+| 8 | `Vesuvius_Ink3D_Phase1_bundle.zip` with metrics, report, PNGs, `SHA256SUMS`; stops the syncer before the final flush |
 
 ## Verified STOS data (probed live, Dec 11 2026)
 
@@ -130,16 +134,25 @@ obeys `max(crop) * voxel_um <= 2500.0`.
 
 `src/stos_loader.py` enforces the split law and raises on any violation:
 
-- **Train:** all seed scribbles of PHerc1667 and PHerc0139, plus the
-  PHercParis4 train-z half (`bbox z_max <= 23,000` at level 1).
-- **In-scroll validation:** PHercParis4 val-z (`bbox z_min >= 23,064`).
-- **Guard band:** 64 level-1 voxels. 19 PHercParis4 boundary scribbles are
-  dropped. `assert_zero_overlap` passes exactly with that guard.
-- **Unseen zero-shot LOSO test:** PHerc0814, PHerc0009B, PHerc0500P2.
+- **Train:** PHerc0139 seed scribbles (795), the PHercParis4 train-z half
+  (`bbox z_max <= 23,000` at level 1; 347 scribbles), and the upper-z
+  portion of PHerc1667 (`bbox z_min >= 7,564`; 3,286 scribbles).
+- **In-scroll validation:** PHercParis4 val-z (`bbox z_min >= 23,064`;
+  364 scribbles, 108 ink).
+- **Held-out PHerc1667 validation (`val_1667`):** lower-z band
+  (`bbox z_max <= 7,499`; 683 scribbles: 272 ink, 176 no_ink, 72 verso,
+  95 verso_fibre, 68 air). This is 17.0% of PHerc1667 seed scribbles.
+- **Guard bands:** 64 level-1 voxels at both z boundaries. 79 scribbles
+  are dropped (60 PHerc1667, 19 PHercParis4). `assert_zero_overlap` is
+  verified on scribble boxes and on final cube boxes for both train/val
+  and train/val_1667.
+- **Unseen zero-shot LOSO test:** PHerc0814 (35), PHerc0009B (14),
+  PHerc0500P2 (10); 59 scribbles total (19 ink, 40 no_ink).
 - Grown ribbons are never used.
 
-Measured partition counts: train 5,171 scribbles (1,512 ink); validation
-364 (108 ink); guard 19; test 59 (19 ink, 40 no_ink).
+Measured partition counts: train 4,428 scribbles (1,215 ink); PHercParis4
+validation 364 (108 ink); `val_1667` 683 (272 ink, all five classes);
+guard 79; test 59 (19 ink, 40 no_ink).
 
 The cache stores deterministic `160³` level-1 cubes at 32-voxel-aligned
 origins with sparse `(coords, label_values, label_strings, scribble_ids)`
@@ -147,25 +160,36 @@ targets. A 160³ cube is about 4 MiB raw and is compressed to about 3 MiB.
 
 | Partition | Cubes | Size | Point coverage | Ink point coverage |
 |---|---:|---:|---:|---:|
-| Train | 90 | 269.6 MiB | 3.9% | 7.9% |
-| Validation | 71 | 228.6 MiB | 36.2% | 100% |
+| Train | 96 (42 PHerc1667, 30 PHerc0139, 24 PHercParis4) | 291.8 MiB | 3.8% | 5.8% |
+| Validation (PHercParis4 val-z) | 79 | 255.0 MiB | 39.3% | 100% |
+| Held-out `val_1667` | 20 | 60.5 MiB | 12.8% | 12.1% |
 | Test | 69 | 230.7 MiB | 100% | 100% |
-| **Total** | **230** | **729 MiB** | — | — |
+| **Total** | **264** | **838.0 MiB** | — | — |
 
-The train partition is a curated 90-cube subset, not full coverage. The
-validation plan adds partial cubes for long ink scribbles; the test plan
-adds partial cubes for every remaining test scribble so the LOSO benchmark
-scores 100% of test points. The 729 MiB total is slightly above the
-400–700 MB advisory; the extra space buys full validation-ink and full
-unseen-test coverage. A fresh cache build took 78.7 s on this Codespace
-(8 workers, anonymous S3); a cache-hit rebuild took 29 s.
+The train partition is a curated, per-scroll stratified 96-cube subset
+(42 PHerc1667 train-z + 30 PHerc0139 + 24 PHercParis4 train-z cubes),
+planned with genuinely uncovered negative-only cubes and an assertion
+that every training scroll has at least 15 cubes. The validation plan
+adds partial cubes for long ink scribbles; the test plan adds partial
+cubes for every remaining test scribble so the LOSO benchmark scores
+100% of test points. The `val_1667` plan covers at least one cached
+scribble of every class (3,411 ink, 588 no_ink, 1,897 verso, 216
+verso_fibre, and 1,903 air voxels). The 838 MiB total is above the
+400–700 MB advisory; the extra space buys per-scroll train balance, a
+real all-class held-out band, full validation-ink coverage, and full
+unseen-test coverage.
 
 ## Controlled three-arm ablation
 
 All arms share the same seed, 96³ crops, augmentation stream, masked
-focal-BCE plus soft-Dice loss, AdamW (lr `2e-4`, weight decay `1e-4`),
-bf16 autocast, gradient clipping, and 40-minute wall-clock budget. The
-sampling RNG is seeded per step, so resume reproduces the same crop stream.
+focal-BCE plus soft-Dice loss, AdamW (`base_lr=3e-4`, weight decay
+`1e-4`), bf16 autocast with gradient checkpointing, gradient clipping, and
+a 40-minute wall-clock budget. Each optimizer step stacks a deterministic
+batch of four crops seeded per `(SEED, step, b)`: two positive-anchored
+crops (`pos_bias=1.0`) and two negative/mixed crops (`pos_bias=0.25`),
+yielding a `(4, 1, 96, 96, 96)` tensor. Evaluation adds a fourth row,
+`zero_raw_uniform` (`blend="uniform"`), beside the Hann-blended
+`zero_raw`, `rep_raw`, and `rep_st7` rows.
 
 | Arm | Padding | Input channels | Purpose |
 |---|---|---|---|
@@ -174,8 +198,11 @@ sampling RNG is seeded per step, so resume reproduces the same crop stream.
 | `rep_st7` | replicate | 7 (raw + structure tensor) | Adds sheet-normal features |
 
 Checkpoints are atomic (`torch.save` to `.tmp`, then `os.replace`) and
-synced to private Drive every 100 steps. Completed arms are skipped on
-rerun; interrupted arms resume from `last.pt`.
+synced to private Drive at step 1, every 300 seconds, and at arm end;
+the background syncer itself runs every 180 seconds. Cell 2 restores any
+completed or interrupted `checkpoints/ablation/<arm>/done.json` and
+`last.pt` from Drive before the syncer starts. Completed arms are skipped
+on rerun; interrupted arms resume from `last.pt`.
 
 ## Evaluation and audit
 
@@ -184,11 +211,18 @@ rerun; interrupted arms resume from `last.pt`.
 - `scribble_bootstrap_ci(..., n_boot=200, seed=42)` resamples whole
   scribble clusters, not voxels, for paired 95% CIs on ROC-AUC and PR-AUC.
 - `stratified_fpr` reports `no_ink`, `verso`, `verso_fibre`, and `air`
-  separately. Absent classes return `n = 0` rather than a fabricated rate.
+  separately. Absent classes return `n = 0` rather than a fabricated rate;
+  the held-out `val_1667` band supplies real counts for all four negative
+  classes.
+- Per-scroll LOSO breakdowns filter the pooled test points by the
+  `PHerc0814`, `PHerc0009B`, and `PHerc0500P2` scribble prefixes and
+  compute `voxel_metrics` on each scroll; pooled metrics keep the
+  scribble-clustered bootstrap CIs.
 - Evaluation points are deduplicated by global `(scroll, z, y, x)` across
   overlapping cubes, so extra-cover cubes cannot pseudoreplicate points.
 - A 90° rotated-axis null is scored on the same points. A constant-value
-  32³ crop measures border hallucination for `zero_raw` versus `rep_raw`.
+  96³ crop (`constant_crop_border_stats(..., crop=96)`) measures border
+  hallucination for `zero_raw` versus `rep_raw`.
 - Four-panel cards separate the model crop size (96³, about 0.46 mm/side at
   level 1) from the 160³ display slab (about 0.77 mm/side). Panel four is a
   thin-slab maximum-intensity projection over `z_idx - 8 : z_idx + 9` with
@@ -226,9 +260,13 @@ AUDIT PASS drift=0
     two new mandatory audit tests.
 - `stos_loader.py`
   - Verified parquet load, duplicate-row merging, strict zero-overlap
-    splits, deterministic greedy 160³ cube planning, extra-cover cubes for
-    long scribbles, anonymous S3 OME-Zarr reads, sparse targets, in-memory
-    cube bank, and point-level evaluation with global deduplication.
+    splits for PHercParis4 and PHerc1667 (64-voxel guard), genuinely
+    uncovered negative-only cube selection, 42/30/24 per-scroll train
+    stratification (`positive_share=0.7`, minimum 15 cubes per scroll),
+    a 20-cube all-class `val_1667` plan, deterministic greedy 160³ cube
+    planning, extra-cover cubes for long scribbles, anonymous S3
+    OME-Zarr reads, sparse targets, in-memory cube bank, and point-level
+    evaluation with global deduplication.
 - `probe_stos_dataset.py`
   - Live anonymous download and SHA-256 verification, parquet schema and
     counts, all six level-0/level-1 `.zarray` probes, real chunk range
@@ -258,15 +296,17 @@ only missing packages and never reinstalls numpy/scipy/matplotlib/torch.
   Colab. No AUC, Dice, or ablation ranking is claimed here.
 - **Small LOSO test.** The unseen test has 59 seed scribbles (19 ink,
   40 no_ink). Clustered CIs are correspondingly wide.
-- **Missing negative classes in val/test.** `verso`, `verso_fibre`, and
-  `air` occur only in PHerc1667 seed labels, which is a train scroll. The
-  validation and test splits report `n = 0` for those classes.
+- **Missing negative classes in the unseen test.** `verso`,
+  `verso_fibre`, and `air` occur only in PHerc1667 seed labels. The unseen
+  LOSO test therefore reports `n = 0` for those classes; the held-out
+  `val_1667` band (20 cubes) reports real stratified FPR counts instead.
 - **Sparse supervision.** Human labels are scribbles, not dense
   segmentation. The masked loss learns only at labelled voxels and never
   treats unlabelled background as negative.
-- **Curated training coverage.** The train partition uses 90 cubes and
-  covers 7.9% of train ink points. Validation and test coverage are
-  complete for ink (and test is complete for all labels).
+- **Curated training coverage.** The train partition uses the stratified
+  96-cube subset above and covers 5.8% of train ink points. PHercParis4
+  validation covers 100% of validation ink points, and the unseen test
+  covers 100% of test points.
 - **Padding and structure tensor are engineering interventions.** The
   ablation tests their effect under a fixed budget; it is not a claim of
   state-of-the-art performance.
