@@ -1,0 +1,1077 @@
+{
+  "api_tree_probe": {
+    "http_status": 200,
+    "url": "https://huggingface.co/api/buckets/scrollprize/datasets/tree/stos"
+  },
+  "bucket_id": "scrollprize/datasets",
+  "bucket_prefix": "stos",
+  "crop_law": {
+    "all_volumes_ok": true,
+    "max_crop_um": 2500.0,
+    "model_crop": 96,
+    "train_level": 1
+  },
+  "files": {
+    "SHA256SUMS": {
+      "mtime": "2026-12-05T03:39:02.605Z",
+      "sha256": "848969d29d10bdf545338a034e58c67fce9cb6ca3d351a62a67a9c5fef33d2e5",
+      "sha256_match_expected": null,
+      "size": 246,
+      "xetHash": "0f3b5b207e019a4cdaa9964d8f15d82dfb706a4facbb7b466528381f804bcb7f"
+    },
+    "manifest.json": {
+      "mtime": "2026-12-05T03:37:34.506Z",
+      "sha256": "a2814352549a82e978d32ca9bc60a49febf8dc46255239007985b62ba5371f42",
+      "sha256_match_expected": true,
+      "size": 1740,
+      "xetHash": "f1373a6df66cef61f1d92ae1f0ff5fbf149c2da4953d077b674729f60d086c81"
+    },
+    "stos_ink_labels.parquet": {
+      "mtime": "2026-12-05T03:37:31.256Z",
+      "sha256": "cca25004a999cf847677d3979f6c4ab192ee7705f20236da3703e9bdae3151b8",
+      "sha256_match_expected": true,
+      "size": 307877407,
+      "xetHash": "35c32d75dcd6f3243d46a14ea2bcbe50f58ef6739fbdf709f22ac114a5a7c435"
+    }
+  },
+  "generated_utc": "2026-12-11T15:54:53Z",
+  "manifest": [
+    {
+      "labels": "stos_ink_labels.parquet",
+      "name": "PHerc1667",
+      "resolution": 0,
+      "scroll": "PHerc1667",
+      "volume": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc1667/volumes/20251217075048-2.399um-0.2m-78keV-masked.zarr",
+      "weight": 0.44
+    },
+    {
+      "labels": "stos_ink_labels.parquet",
+      "name": "PHerc0139",
+      "resolution": 0,
+      "scroll": "PHerc0139",
+      "volume": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0139/volumes/20260102150214-2.399um-0.2m-78keV-masked.zarr",
+      "weight": 0.4
+    },
+    {
+      "labels": "stos_ink_labels.parquet",
+      "name": "PHercParis4",
+      "resolution": 0,
+      "scroll": "PHercParis4",
+      "volume": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked.zarr",
+      "weight": 0.08
+    },
+    {
+      "labels": "stos_ink_labels.parquet",
+      "name": "PHerc0814",
+      "resolution": 0,
+      "scroll": "PHerc0814",
+      "volume": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0814/volumes/20260309142202-2.399um-0.2m-78keV-masked.zarr",
+      "weight": 0.04
+    },
+    {
+      "labels": "stos_ink_labels.parquet",
+      "name": "PHerc0009B",
+      "resolution": 0,
+      "scroll": "PHerc0009B",
+      "volume": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0009B/volumes/20250820154339-2.401um-0.3m-77keV-masked.zarr",
+      "weight": 0.02
+    },
+    {
+      "labels": "stos_ink_labels.parquet",
+      "name": "PHerc0500P2",
+      "resolution": 0,
+      "scroll": "PHerc0500P2",
+      "volume": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0500P2/volumes/20250526151718-2.215um-0.4m-111keV-masked.zarr",
+      "weight": 0.02
+    }
+  ],
+  "manifest_version": "stos-phase1-v1",
+  "parquet": {
+    "bytes": 307877407,
+    "column_types": {
+      "grown": "bool",
+      "label": "string",
+      "parent_id": "string",
+      "points_zyx": "list<element: fixed_size_list<element: float>[3]>",
+      "scribble_id": "string",
+      "scroll": "string"
+    },
+    "columns": [
+      "scroll",
+      "scribble_id",
+      "label",
+      "grown",
+      "parent_id",
+      "points_zyx"
+    ],
+    "grown_counts": {
+      "false": 9263,
+      "true": 9831
+    },
+    "non_null_parent_rows": 5286,
+    "num_row_groups": 1,
+    "num_rows": 19094,
+    "path": "stos_cache/stos_ink_labels.parquet",
+    "point_stats": {
+      "max_points_per_row": 378479,
+      "mean_points_per_row": 9890.730648371216,
+      "median_points_per_row": 447.5,
+      "min_points_per_row": 1,
+      "total_points": 188853611
+    },
+    "rows_by_label": {
+      "air": 186,
+      "ink": 4515,
+      "no_ink": 7914,
+      "verso": 4945,
+      "verso_fibre": 1534
+    },
+    "rows_by_scroll": {
+      "PHerc0009B": 64,
+      "PHerc0139": 1936,
+      "PHerc0500P2": 25,
+      "PHerc0814": 107,
+      "PHerc1667": 15126,
+      "PHercParis4": 1836
+    },
+    "rows_by_scroll_label_grown": {
+      "PHerc0009B|ink|grown": 4,
+      "PHerc0009B|ink|seed": 27,
+      "PHerc0009B|no_ink|grown": 9,
+      "PHerc0009B|no_ink|seed": 24,
+      "PHerc0139|ink|grown": 109,
+      "PHerc0139|ink|seed": 245,
+      "PHerc0139|no_ink|grown": 677,
+      "PHerc0139|no_ink|seed": 905,
+      "PHerc0500P2|ink|grown": 3,
+      "PHerc0500P2|ink|seed": 3,
+      "PHerc0500P2|no_ink|grown": 6,
+      "PHerc0500P2|no_ink|seed": 13,
+      "PHerc0814|ink|grown": 11,
+      "PHerc0814|ink|seed": 18,
+      "PHerc0814|no_ink|grown": 24,
+      "PHerc0814|no_ink|seed": 54,
+      "PHerc1667|air|seed": 186,
+      "PHerc1667|ink|grown": 1312,
+      "PHerc1667|ink|seed": 2288,
+      "PHerc1667|no_ink|grown": 1503,
+      "PHerc1667|no_ink|seed": 3358,
+      "PHerc1667|verso_fibre|grown": 766,
+      "PHerc1667|verso_fibre|seed": 768,
+      "PHerc1667|verso|grown": 4743,
+      "PHerc1667|verso|seed": 202,
+      "PHercParis4|ink|grown": 162,
+      "PHercParis4|ink|seed": 333,
+      "PHercParis4|no_ink|grown": 502,
+      "PHercParis4|no_ink|seed": 839
+    },
+    "schema": "scroll: string\nscribble_id: string\nlabel: string\ngrown: bool\nparent_id: string\npoints_zyx: list<element: fixed_size_list<element: float>[3]>\n  child 0, element: fixed_size_list<element: float>[3]\n      child 0, element: float",
+    "seed_note": "Seed scribbles are rows with grown == False.  Duplicate rows for one scribble_id are stroke segments and are merged by scribble_id at load time.",
+    "seed_rows_by_scroll_label": {
+      "PHerc0009B|ink": 27,
+      "PHerc0009B|no_ink": 24,
+      "PHerc0139|ink": 245,
+      "PHerc0139|no_ink": 905,
+      "PHerc0500P2|ink": 3,
+      "PHerc0500P2|no_ink": 13,
+      "PHerc0814|ink": 18,
+      "PHerc0814|no_ink": 54,
+      "PHerc1667|air": 186,
+      "PHerc1667|ink": 2288,
+      "PHerc1667|no_ink": 3358,
+      "PHerc1667|verso": 202,
+      "PHerc1667|verso_fibre": 768,
+      "PHercParis4|ink": 333,
+      "PHercParis4|no_ink": 839
+    },
+    "sha256": "cca25004a999cf847677d3979f6c4ab192ee7705f20236da3703e9bdae3151b8",
+    "unique_grown_regions": 9831,
+    "unique_seed_scribbles": 5613,
+    "unique_seed_scribbles_by_scroll_label": {
+      "PHerc0009B|ink": 5,
+      "PHerc0009B|no_ink": 9,
+      "PHerc0139|ink": 111,
+      "PHerc0139|no_ink": 684,
+      "PHerc0500P2|ink": 3,
+      "PHerc0500P2|no_ink": 7,
+      "PHerc0814|ink": 11,
+      "PHerc0814|no_ink": 24,
+      "PHerc1667|air": 186,
+      "PHerc1667|ink": 1349,
+      "PHerc1667|no_ink": 1524,
+      "PHerc1667|verso": 202,
+      "PHerc1667|verso_fibre": 768,
+      "PHercParis4|ink": 162,
+      "PHercParis4|no_ink": 568
+    },
+    "witness_seed_points": {
+      "PHerc0009B": {
+        "label": "ink",
+        "level0_zyx": [
+          24995,
+          16386,
+          15835
+        ],
+        "level1_chunk_zyx": [
+          97,
+          64,
+          61
+        ],
+        "level1_zyx": [
+          12497,
+          8193,
+          7917
+        ],
+        "scribble_id": "scribble:00009"
+      },
+      "PHerc0139": {
+        "label": "ink",
+        "level0_zyx": [
+          13533,
+          10152,
+          9563
+        ],
+        "level1_chunk_zyx": [
+          52,
+          39,
+          37
+        ],
+        "level1_zyx": [
+          6766,
+          5076,
+          4781
+        ],
+        "scribble_id": "scribble:00380"
+      },
+      "PHerc0500P2": {
+        "label": "ink",
+        "level0_zyx": [
+          17972,
+          9476,
+          6775
+        ],
+        "level1_chunk_zyx": [
+          70,
+          37,
+          26
+        ],
+        "level1_zyx": [
+          8986,
+          4738,
+          3387
+        ],
+        "scribble_id": "scribble:00816"
+      },
+      "PHerc0814": {
+        "label": "ink",
+        "level0_zyx": [
+          9881,
+          14284,
+          13076
+        ],
+        "level1_chunk_zyx": [
+          38,
+          55,
+          51
+        ],
+        "level1_zyx": [
+          4940,
+          7142,
+          6538
+        ],
+        "scribble_id": "scribble:00831"
+      },
+      "PHerc1667": {
+        "label": "ink",
+        "level0_zyx": [
+          17462,
+          7208,
+          8484
+        ],
+        "level1_chunk_zyx": [
+          68,
+          28,
+          33
+        ],
+        "level1_zyx": [
+          8731,
+          3604,
+          4242
+        ],
+        "scribble_id": "scribble:01285"
+      },
+      "PHercParis4": {
+        "label": "ink",
+        "level0_zyx": [
+          50378,
+          18662,
+          17507
+        ],
+        "level1_chunk_zyx": [
+          196,
+          72,
+          68
+        ],
+        "level1_zyx": [
+          25189,
+          9331,
+          8753
+        ],
+        "scribble_id": "scribble:04967"
+      }
+    }
+  },
+  "probe_elapsed_seconds": 25.8,
+  "probe_script": "src/probe_stos_dataset.py",
+  "published_sha256": {
+    "manifest.json": "a2814352549a82e978d32ca9bc60a49febf8dc46255239007985b62ba5371f42",
+    "stos_ink_labels.parquet": "cca25004a999cf847677d3979f6c4ab192ee7705f20236da3703e9bdae3151b8"
+  },
+  "published_sha256sums": {
+    "README.md": "6b508d71d275642b2dc806e6a31eb7d128bc8bebe699c893b459340c9c05227f",
+    "manifest.json": "a2814352549a82e978d32ca9bc60a49febf8dc46255239007985b62ba5371f42",
+    "stos_ink_labels.parquet": "cca25004a999cf847677d3979f6c4ab192ee7705f20236da3703e9bdae3151b8"
+  },
+  "scrolls": [
+    "PHerc1667",
+    "PHerc0139",
+    "PHercParis4",
+    "PHerc0814",
+    "PHerc0009B",
+    "PHerc0500P2"
+  ],
+  "source_bucket": "https://huggingface.co/buckets/scrollprize/datasets/tree/stos",
+  "verified_download_methods": {
+    "direct_https": {
+      "follow_redirects": true,
+      "note": "Canonical method used by the Colab notebook: urllib.request.urlopen follows the 302 to the public Xet CDN. No token and no login required.",
+      "records": {
+        "SHA256SUMS": {
+          "bytes_on_disk": 246,
+          "cache_hit": false,
+          "content_length_header": 246,
+          "elapsed_seconds": 0.17,
+          "final_url": "https://us.aws.cdn.hf.co/xet-bridge-us/6a4bc27c4626eb0498dc10c9/0f3b5b207e019a4cdaa9964d8f15d82dfb706a4facbb7b466528381f804bcb7f?user_id=public&X-Xet-Cas-Uid=public&response-content-disposition=inline%3B+filename*%3DUTF-8%27%27SHA256SUMS%3B+filename%3D%22SHA256SUMS%22%3B&xip=4N5P7Trg6vc&Expires=1797008067&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNmE0YmMyN2M0NjI2ZWIwNDk4ZGMxMGM5LzBmM2I1YjIwN2UwMTlhNGNkYWE5OTY0ZDhmMTVkODJkZmI3MDZhNGZhY2JiN2I0NjY1MjgzODFmODA0YmNiN2ZcXD91c2VyX2lkPXB1YmxpYyZYLVhldC1DYXMtVWlkPXB1YmxpYyZyZXNwb25zZS1jb250ZW50LWRpc3Bvc2l0aW9uPWlubGluZSUzQitmaWxlbmFtZSUyQSUzRFVURi04JTI3JTI3U0hBMjU2U1VNUyUzQitmaWxlbmFtZSUzRCUyMlNIQTI1NlNVTVMlMjIlM0ImeGlwPTRONVA3VHJnNnZjIiwiQ29uZGl0aW9uIjp7IkRhdGVMZXNzVGhhbiI6eyJFcG9jaFRpbWUiOjE3OTcwMDgwNjd9fX1dfQ__&Signature=MEUCIQD2IS3GNfsA6RQgbaFbqHl0EIZHfWuMbx5c7HbluWT5UwIgEoiU6eFr8GIunsW96DTaYnzcXlELKdHTo5PoxZKp%7Ehk_&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "http_status": 200,
+          "requested_url": "https://huggingface.co/buckets/scrollprize/datasets/resolve/stos/SHA256SUMS",
+          "sha256": "848969d29d10bdf545338a034e58c67fce9cb6ca3d351a62a67a9c5fef33d2e5"
+        },
+        "manifest.json": {
+          "bytes_on_disk": 1740,
+          "cache_hit": true,
+          "http_status": null,
+          "requested_url": "https://huggingface.co/buckets/scrollprize/datasets/resolve/stos/manifest.json"
+        },
+        "stos_ink_labels.parquet": {
+          "bytes_on_disk": 307877407,
+          "cache_hit": true,
+          "http_status": null,
+          "requested_url": "https://huggingface.co/buckets/scrollprize/datasets/resolve/stos/stos_ink_labels.parquet"
+        }
+      },
+      "url_template": "https://huggingface.co/buckets/scrollprize/datasets/resolve/stos/{name}",
+      "verified": true
+    },
+    "huggingface_hub_bucket_api": {
+      "api": "HfApi.download_bucket_files(bucket_id, files=[(remote, local_path)])",
+      "available": true,
+      "manifest_sha256": "a2814352549a82e978d32ca9bc60a49febf8dc46255239007985b62ba5371f42",
+      "note": "hf_hub_download does not accept repo_type='bucket'; HfApi.download_bucket_files is the verified bucket API.",
+      "sha256sums_sha256": "848969d29d10bdf545338a034e58c67fce9cb6ca3d351a62a67a9c5fef33d2e5",
+      "verified": true,
+      "version": "2.7.0"
+    }
+  },
+  "volumes": {
+    "PHerc0009B": {
+      "axes": [
+        {
+          "name": "z",
+          "type": "space"
+        },
+        {
+          "name": "y",
+          "type": "space"
+        },
+        {
+          "name": "x",
+          "type": "space"
+        }
+      ],
+      "crop_96_level1_mm": 0.46099199999999996,
+      "crop_96_level1_um": 460.99199999999996,
+      "crop_law_ok": true,
+      "level1_coordinate_scale": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "level1_pitch_um": 4.802,
+      "levels": {
+        "0": {
+          "chunk_key_probed": "0/195/128/123",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            29112,
+            28259,
+            28259
+          ],
+          "witness_level0_zyx": [
+            24995,
+            16386,
+            15835
+          ],
+          "witness_level1_zyx": null,
+          "zarray_http_status": 200
+        },
+        "1": {
+          "chunk_key_probed": "1/97/64/61",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            14556,
+            14130,
+            14130
+          ],
+          "witness_level0_zyx": null,
+          "witness_level1_zyx": [
+            12497,
+            8193,
+            7917
+          ],
+          "zarray_http_status": 200
+        }
+      },
+      "manifest_labels": "stos_ink_labels.parquet",
+      "manifest_weight": 0.02,
+      "model_crop": 96,
+      "multiscale_version": "0.4",
+      "native_pitch_um": 2.401,
+      "volume_url": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0009B/volumes/20250820154339-2.401um-0.3m-77keV-masked.zarr",
+      "witness_seed_point": {
+        "label": "ink",
+        "level0_zyx": [
+          24995,
+          16386,
+          15835
+        ],
+        "level1_chunk_zyx": [
+          97,
+          64,
+          61
+        ],
+        "level1_zyx": [
+          12497,
+          8193,
+          7917
+        ],
+        "scribble_id": "scribble:00009"
+      },
+      "zattrs_http_status": 200,
+      "zgroup": {
+        "zarr_format": 2
+      },
+      "zgroup_http_status": 200
+    },
+    "PHerc0139": {
+      "axes": [
+        {
+          "name": "z",
+          "type": "space"
+        },
+        {
+          "name": "y",
+          "type": "space"
+        },
+        {
+          "name": "x",
+          "type": "space"
+        }
+      ],
+      "crop_96_level1_mm": 0.460608,
+      "crop_96_level1_um": 460.608,
+      "crop_law_ok": true,
+      "level1_coordinate_scale": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "level1_pitch_um": 4.798,
+      "levels": {
+        "0": {
+          "chunk_key_probed": "0/105/79/74",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            76953,
+            26511,
+            26511
+          ],
+          "witness_level0_zyx": [
+            13533,
+            10152,
+            9563
+          ],
+          "witness_level1_zyx": null,
+          "zarray_http_status": 200
+        },
+        "1": {
+          "chunk_key_probed": "1/52/39/37",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            38477,
+            13256,
+            13256
+          ],
+          "witness_level0_zyx": null,
+          "witness_level1_zyx": [
+            6766,
+            5076,
+            4781
+          ],
+          "zarray_http_status": 200
+        }
+      },
+      "manifest_labels": "stos_ink_labels.parquet",
+      "manifest_weight": 0.4,
+      "model_crop": 96,
+      "multiscale_version": "0.4",
+      "native_pitch_um": 2.399,
+      "volume_url": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0139/volumes/20260102150214-2.399um-0.2m-78keV-masked.zarr",
+      "witness_seed_point": {
+        "label": "ink",
+        "level0_zyx": [
+          13533,
+          10152,
+          9563
+        ],
+        "level1_chunk_zyx": [
+          52,
+          39,
+          37
+        ],
+        "level1_zyx": [
+          6766,
+          5076,
+          4781
+        ],
+        "scribble_id": "scribble:00380"
+      },
+      "zattrs_http_status": 200,
+      "zgroup": {
+        "zarr_format": 2
+      },
+      "zgroup_http_status": 200
+    },
+    "PHerc0500P2": {
+      "axes": [
+        {
+          "name": "z",
+          "type": "space"
+        },
+        {
+          "name": "y",
+          "type": "space"
+        },
+        {
+          "name": "x",
+          "type": "space"
+        }
+      ],
+      "crop_96_level1_mm": 0.42528,
+      "crop_96_level1_um": 425.28,
+      "crop_law_ok": true,
+      "level1_coordinate_scale": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "level1_pitch_um": 4.43,
+      "levels": {
+        "0": {
+          "chunk_key_probed": "0/140/74/52",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            28096,
+            18209,
+            18209
+          ],
+          "witness_level0_zyx": [
+            17972,
+            9476,
+            6775
+          ],
+          "witness_level1_zyx": null,
+          "zarray_http_status": 200
+        },
+        "1": {
+          "chunk_key_probed": "1/70/37/26",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            14048,
+            9105,
+            9105
+          ],
+          "witness_level0_zyx": null,
+          "witness_level1_zyx": [
+            8986,
+            4738,
+            3387
+          ],
+          "zarray_http_status": 200
+        }
+      },
+      "manifest_labels": "stos_ink_labels.parquet",
+      "manifest_weight": 0.02,
+      "model_crop": 96,
+      "multiscale_version": "0.4",
+      "native_pitch_um": 2.215,
+      "volume_url": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0500P2/volumes/20250526151718-2.215um-0.4m-111keV-masked.zarr",
+      "witness_seed_point": {
+        "label": "ink",
+        "level0_zyx": [
+          17972,
+          9476,
+          6775
+        ],
+        "level1_chunk_zyx": [
+          70,
+          37,
+          26
+        ],
+        "level1_zyx": [
+          8986,
+          4738,
+          3387
+        ],
+        "scribble_id": "scribble:00816"
+      },
+      "zattrs_http_status": 200,
+      "zgroup": {
+        "zarr_format": 2
+      },
+      "zgroup_http_status": 200
+    },
+    "PHerc0814": {
+      "axes": [
+        {
+          "name": "z",
+          "type": "space"
+        },
+        {
+          "name": "y",
+          "type": "space"
+        },
+        {
+          "name": "x",
+          "type": "space"
+        }
+      ],
+      "crop_96_level1_mm": 0.460608,
+      "crop_96_level1_um": 460.608,
+      "crop_law_ok": true,
+      "level1_coordinate_scale": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "level1_pitch_um": 4.798,
+      "levels": {
+        "0": {
+          "chunk_key_probed": "0/77/111/102",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            74568,
+            23891,
+            23891
+          ],
+          "witness_level0_zyx": [
+            9881,
+            14284,
+            13076
+          ],
+          "witness_level1_zyx": null,
+          "zarray_http_status": 200
+        },
+        "1": {
+          "chunk_key_probed": "1/38/55/51",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            37284,
+            11946,
+            11946
+          ],
+          "witness_level0_zyx": null,
+          "witness_level1_zyx": [
+            4940,
+            7142,
+            6538
+          ],
+          "zarray_http_status": 200
+        }
+      },
+      "manifest_labels": "stos_ink_labels.parquet",
+      "manifest_weight": 0.04,
+      "model_crop": 96,
+      "multiscale_version": "0.4",
+      "native_pitch_um": 2.399,
+      "volume_url": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0814/volumes/20260309142202-2.399um-0.2m-78keV-masked.zarr",
+      "witness_seed_point": {
+        "label": "ink",
+        "level0_zyx": [
+          9881,
+          14284,
+          13076
+        ],
+        "level1_chunk_zyx": [
+          38,
+          55,
+          51
+        ],
+        "level1_zyx": [
+          4940,
+          7142,
+          6538
+        ],
+        "scribble_id": "scribble:00831"
+      },
+      "zattrs_http_status": 200,
+      "zgroup": {
+        "zarr_format": 2
+      },
+      "zgroup_http_status": 200
+    },
+    "PHerc1667": {
+      "axes": [
+        {
+          "name": "z",
+          "type": "space"
+        },
+        {
+          "name": "y",
+          "type": "space"
+        },
+        {
+          "name": "x",
+          "type": "space"
+        }
+      ],
+      "crop_96_level1_mm": 0.460608,
+      "crop_96_level1_um": 460.608,
+      "crop_law_ok": true,
+      "level1_coordinate_scale": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "level1_pitch_um": 4.798,
+      "levels": {
+        "0": {
+          "chunk_key_probed": "0/136/56/66",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            37076,
+            15229,
+            15229
+          ],
+          "witness_level0_zyx": [
+            17462,
+            7208,
+            8484
+          ],
+          "witness_level1_zyx": null,
+          "zarray_http_status": 200
+        },
+        "1": {
+          "chunk_key_probed": "1/68/28/33",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            18538,
+            7615,
+            7615
+          ],
+          "witness_level0_zyx": null,
+          "witness_level1_zyx": [
+            8731,
+            3604,
+            4242
+          ],
+          "zarray_http_status": 200
+        }
+      },
+      "manifest_labels": "stos_ink_labels.parquet",
+      "manifest_weight": 0.44,
+      "model_crop": 96,
+      "multiscale_version": "0.4",
+      "native_pitch_um": 2.399,
+      "volume_url": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc1667/volumes/20251217075048-2.399um-0.2m-78keV-masked.zarr",
+      "witness_seed_point": {
+        "label": "ink",
+        "level0_zyx": [
+          17462,
+          7208,
+          8484
+        ],
+        "level1_chunk_zyx": [
+          68,
+          28,
+          33
+        ],
+        "level1_zyx": [
+          8731,
+          3604,
+          4242
+        ],
+        "scribble_id": "scribble:01285"
+      },
+      "zattrs_http_status": 200,
+      "zgroup": {
+        "zarr_format": 2
+      },
+      "zgroup_http_status": 200
+    },
+    "PHercParis4": {
+      "axes": [
+        {
+          "name": "z",
+          "type": "space"
+        },
+        {
+          "name": "y",
+          "type": "space"
+        },
+        {
+          "name": "x",
+          "type": "space"
+        }
+      ],
+      "crop_96_level1_mm": 0.46079999999999993,
+      "crop_96_level1_um": 460.79999999999995,
+      "crop_law_ok": true,
+      "level1_coordinate_scale": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "level1_pitch_um": 4.8,
+      "levels": {
+        "0": {
+          "chunk_key_probed": "0/393/145/136",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            75784,
+            32693,
+            32693
+          ],
+          "witness_level0_zyx": [
+            50378,
+            18662,
+            17507
+          ],
+          "witness_level1_zyx": null,
+          "zarray_http_status": 200
+        },
+        "1": {
+          "chunk_key_probed": "1/196/72/68",
+          "chunk_range_probe_bytes": 1,
+          "chunk_range_probe_http_status": 206,
+          "chunk_range_probe_ok": true,
+          "chunks_zyx": [
+            128,
+            128,
+            128
+          ],
+          "compressor": null,
+          "dimension_separator": "/",
+          "dtype": "|u1",
+          "fill_value": 0,
+          "filters": null,
+          "order": "C",
+          "shape_zyx": [
+            37892,
+            16347,
+            16347
+          ],
+          "witness_level0_zyx": null,
+          "witness_level1_zyx": [
+            25189,
+            9331,
+            8753
+          ],
+          "zarray_http_status": 200
+        }
+      },
+      "manifest_labels": "stos_ink_labels.parquet",
+      "manifest_weight": 0.08,
+      "model_crop": 96,
+      "multiscale_version": "0.4",
+      "native_pitch_um": 2.4,
+      "volume_url": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked.zarr",
+      "witness_seed_point": {
+        "label": "ink",
+        "level0_zyx": [
+          50378,
+          18662,
+          17507
+        ],
+        "level1_chunk_zyx": [
+          196,
+          72,
+          68
+        ],
+        "level1_zyx": [
+          25189,
+          9331,
+          8753
+        ],
+        "scribble_id": "scribble:04967"
+      },
+      "zattrs_http_status": 200,
+      "zgroup": {
+        "zarr_format": 2
+      },
+      "zgroup_http_status": 200
+    }
+  }
+}

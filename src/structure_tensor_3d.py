@@ -153,7 +153,6 @@ def _gaussian_kernel1d(sigma, radius, device, dtype):
 
 def _separable_smooth(x, sigma):
     """Gaussian-smooth each channel of x (B, C, D, H, W) separably."""
-    import torch
     import torch.nn.functional as F
 
     radius = 2

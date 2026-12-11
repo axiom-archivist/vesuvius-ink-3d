@@ -1,4 +1,4 @@
-"""Zero-trust spatial-holdout auditor + synthetic calibration audit.
+"""Zero-trust spatial-holdout auditor, clustered metrics, and calibration audit.
 
 Author: Yassir Essai <yassirarchivist@proton.me> | MIT License.
 
@@ -10,22 +10,30 @@ Components:
 * Voxel metrics with no third-party statistics dependency: ROC-AUC by
   the Mann-Whitney rank identity (exact, tie-corrected), average
   precision (PR-AUC step form), Dice/F1 threshold sweep.
+* ``scribble_bootstrap_ci`` -- paired, scribble-clustered 95 percent
+  bootstrap confidence intervals for ROC-AUC and PR-AUC.  Resampling
+  whole scribbles (not voxels) avoids voxel pseudoreplication.
+* ``stratified_fpr`` -- per-negative-class false-positive rate audit for
+  no_ink, verso, verso_fibre, and air scribbles.
 * ``render_visual_card`` -- 4-panel visual verification card: CT slice,
-  label slice overlay, prediction slice at the same z, and prediction
-  maximum-intensity projection, each with a physical 1 mm scale bar
-  (plus a 1 cm bar when it fits) and a metadata header.
+  label slice overlay, prediction slice at the same z, and a thin-slab
+  prediction maximum-intensity projection (17 slices centred on z), each
+  with physical scale bars and a header that separates the model crop
+  size from the display slab size.
 * ``sliding_window_predict`` -- overlap-blended volumetric inference
-  with the same <= 2.5 mm crop guard enforced by the model.
+  with a separable 3D Hann weight window (default) or the legacy uniform
+  blend, and the same <= 2.5 mm crop guard enforced by the model.
+* ``constant_crop_border_stats`` -- direct constant-volume border-glow
+  measurement used to prove the replicate-padding fix.
 * ``make_synthetic_papyrus`` + ``run_audit`` -- the built-in synthetic
   calibration test (``python3 eval_and_audit.py --audit``, CPU, seconds).
-  It plants letter-stroke ink on curved synthetic sheets, verifies
-  exact voxel alignment (drift == 0), verifies structure-tensor
-  planarity peaks on the synthetic sheets, verifies the torch
-  closed-form eigensolver against ``eigvalsh``, verifies Ink3DNet
-  forward/backward shapes and the 2.5 mm guard, and runs negative
-  mutation controls (overlapping boxes must raise; oversized crops
-  must raise; permuted labels must score worse; flat volumes must give
-  exactly zero planarity).  Prints ``AUDIT PASS drift=0`` on success.
+  It plants letter-stroke ink on curved synthetic sheets, verifies exact
+  voxel alignment (drift == 0), verifies structure-tensor planarity peaks
+  on the synthetic sheets, verifies the torch closed-form eigensolver
+  against ``eigvalsh``, verifies Ink3DNet forward/backward shapes and the
+  2.5 mm guard, runs negative mutation controls, and adds the mandatory
+  constant-volume spatial-invariance and masked-scribble-loss tests.
+  Prints ``AUDIT PASS drift=0`` on success.
 """
 
 import argparse
@@ -35,6 +43,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
+
+NEGATIVE_SCRIBBLE_CLASSES = ("no_ink", "verso", "verso_fibre", "air")
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +130,6 @@ def average_precision(label, score):
     if n_pos == 0:
         raise ValueError("AP undefined with no positives")
     precision = tp / (tp + fp)
-    # AP = sum over positive ranks of precision-at-that-rank / n_pos
     return float(precision[y_sorted].sum() / n_pos)
 
 
@@ -158,16 +167,118 @@ def voxel_metrics(label, score):
     }
 
 
+def scribble_bootstrap_ci(y_true, y_score, scribble_ids, n_boot=200, seed=42):
+    """Cluster bootstrap 95 percent CIs for ROC-AUC and PR-AUC.
+
+    Whole scribbles are resampled with replacement (paired resampling:
+    the same cluster draw is used for both metrics), which respects the
+    dependence between voxels of one stroke and avoids voxel-level
+    pseudoreplication.  Resamples containing a single class are skipped
+    and counted.
+    """
+    y = np.asarray(y_true).ravel().astype(bool)
+    s = np.asarray(y_score, dtype=np.float64).ravel()
+    ids = np.asarray(scribble_ids, dtype=str).ravel()
+    if not (y.shape[0] == s.shape[0] == ids.shape[0]):
+        raise ValueError("y_true, y_score and scribble_ids must have equal length")
+    if y.shape[0] == 0:
+        raise ValueError("cannot bootstrap an empty label vector")
+    uniq, inv = np.unique(ids, return_inverse=True)
+    order = np.argsort(inv, kind="mergesort")
+    boundaries = np.searchsorted(inv[order], np.arange(len(uniq) + 1))
+    clusters = [order[boundaries[i] : boundaries[i + 1]] for i in range(len(uniq))]
+    point_auc = roc_auc(y, s)
+    point_ap = average_precision(y, s)
+    rng = np.random.default_rng(int(seed))
+    aucs = []
+    aps = []
+    skipped = 0
+    for _ in range(int(n_boot)):
+        pick = rng.integers(0, len(uniq), size=len(uniq))
+        idx = np.concatenate([clusters[int(j)] for j in pick])
+        yy = y[idx]
+        n_pos = int(yy.sum())
+        if n_pos == 0 or n_pos == int(yy.shape[0]):
+            skipped += 1
+            continue
+        ss = s[idx]
+        aucs.append(roc_auc(yy, ss))
+        aps.append(average_precision(yy, ss))
+    if len(aucs) == 0:
+        return {
+            "roc_auc": point_auc,
+            "pr_auc_average_precision": point_ap,
+            "roc_auc_ci95": [float("nan"), float("nan")],
+            "pr_auc_ci95": [float("nan"), float("nan")],
+            "n_boot": int(n_boot),
+            "n_boot_valid": 0,
+            "n_boot_skipped": skipped,
+            "n_scribble_clusters": int(len(uniq)),
+        }
+    return {
+        "roc_auc": point_auc,
+        "pr_auc_average_precision": point_ap,
+        "roc_auc_ci95": [float(np.percentile(aucs, 2.5)), float(np.percentile(aucs, 97.5))],
+        "pr_auc_ci95": [float(np.percentile(aps, 2.5)), float(np.percentile(aps, 97.5))],
+        "n_boot": int(n_boot),
+        "n_boot_valid": int(len(aucs)),
+        "n_boot_skipped": int(skipped),
+        "n_scribble_clusters": int(len(uniq)),
+    }
+
+
+def stratified_fpr(labels_str, probs, threshold=0.5):
+    """Mean probability and FPR per negative scribble class.
+
+    ``labels_str`` holds the human label string of every scored voxel
+    (ink, no_ink, verso, verso_fibre, air).  FPR is the fraction of that
+    class with predicted probability strictly above ``threshold``.
+    Classes absent from the evaluated split are reported with n == 0 and
+    null statistics rather than silently dropped.
+    """
+    labels = np.asarray(labels_str, dtype=str).ravel()
+    p = np.asarray(probs, dtype=np.float64).ravel()
+    if labels.shape[0] != p.shape[0]:
+        raise ValueError("labels_str and probs must have equal length")
+    out = {}
+    for cls in NEGATIVE_SCRIBBLE_CLASSES:
+        mask = labels == cls
+        n = int(mask.sum())
+        if n == 0:
+            out[cls] = {"n": 0, "mean_prob": None, "fpr": None, "threshold": float(threshold)}
+            continue
+        sel = p[mask]
+        out[cls] = {
+            "n": n,
+            "mean_prob": float(sel.mean()),
+            "fpr": float((sel > float(threshold)).mean()),
+            "threshold": float(threshold),
+        }
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Visual verification cards
 # ---------------------------------------------------------------------------
 
-def render_visual_card(volume, label, prob, voxel_um, out_path, title="", box=None):
-    """Render 4 panels (CT slice, label overlay, prediction slice, prob MIP).
+def render_visual_card(
+    volume,
+    label,
+    prob,
+    voxel_um,
+    out_path,
+    title="",
+    box=None,
+    model_crop=96,
+):
+    """Render 4 panels (CT slice, label overlay, prediction slice, thin MIP).
 
-    The prediction panel at the same z as the label overlay makes
-    slice-to-slice alignment visually auditable; the MIP panel shows the
-    full volumetric prediction.  Every panel carries physical scale bars.
+    Panel 4 is a thin-slab maximum-intensity projection over
+    ``z_idx - 8 : z_idx + 9`` (17 slices), not a projection through the
+    whole volume, so individual strokes stay crisp.  The header always
+    states the model crop in millimetres per side separately from the
+    display slab size; the display slab is never mislabelled as a model
+    crop.
     """
     import matplotlib
 
@@ -184,41 +295,107 @@ def render_visual_card(volume, label, prob, voxel_um, out_path, title="", box=No
     ct_slice = vol[z_idx]
     lab_slice = lab[z_idx]
     prob_slice = pr[z_idx]
-    prob_mip = pr.max(axis=0)
+    z_lo = max(0, z_idx - 8)
+    z_hi = min(pr.shape[0], z_idx + 9)
+    prob_mip = pr[z_lo:z_hi].max(axis=0)
+    n_mip = int(z_hi - z_lo)
 
     fig, axes = plt.subplots(1, 4, figsize=(20, 5))
     panels = [
         (ct_slice, "gray", "CT slice z=" + str(z_idx)),
-        (ct_slice, "gray", "Label slice z overlay"),
+        (ct_slice, "gray", "Human scribble label overlay z=" + str(z_idx)),
         (prob_slice, "inferno", "Prediction slice z=" + str(z_idx)),
-        (prob_mip, "inferno", "Prediction MIP along z"),
+        (
+            prob_mip,
+            "inferno",
+            "Thin-slab MIP z=[" + str(z_lo) + "," + str(z_hi) + ") ("
+            + str(n_mip) + " slices)",
+        ),
     ]
     width_px = vol.shape[2]
+    px_1mm = 1000.0 / float(voxel_um)
+    px_1cm = 10000.0 / float(voxel_um)
+    px_half_mm = 500.0 / float(voxel_um)
+    # A 160^3 level-1 slab is about 0.77 mm wide, so a true 1 mm bar
+    # cannot fit over the image itself.  Extend the axes into the margin
+    # instead of silently shrinking the bar or mislabelling a 0.5 mm bar.
+    x_span = max(float(width_px), float(px_1mm) + 16.0)
     for ax, (img, cmap, panel_title) in zip(axes, panels):
         ax.imshow(img, cmap=cmap, vmin=0.0, vmax=1.0)
+        ax.set_xlim(-4.0, x_span - 4.0)
         ax.set_title(panel_title, fontsize=10)
         ax.axis("off")
-        # Physical scale bars drawn in pixel (data) coordinates of imshow.
         row = img.shape[0] - 6
-        px_1mm = 1000.0 / float(voxel_um)
-        if px_1mm < width_px - 12:
+        if px_1cm < x_span - 12:
+            ax.plot([4, 4 + px_1cm], [row, row], color="cyan", linewidth=3)
+            ax.text(4, row - 3, "1 cm", color="cyan", fontsize=9)
+            row = row - 10
+        if px_1mm < x_span - 12:
             ax.plot([4, 4 + px_1mm], [row, row], color="red", linewidth=3)
             ax.text(4, row - 3, "1 mm", color="red", fontsize=9)
-        px_1cm = 10000.0 / float(voxel_um)
-        if px_1cm < width_px - 12:
-            ax.plot([4, 4 + px_1cm], [row - 9, row - 9], color="cyan", linewidth=3)
-            ax.text(4, row - 12, "1 cm", color="cyan", fontsize=9)
+        elif px_half_mm < x_span - 12:
+            ax.plot([4, 4 + px_half_mm], [row, row], color="red", linewidth=3)
+            ax.text(4, row - 3, "0.5 mm", color="red", fontsize=9)
     overlay = np.ma.masked_where(np.logical_not(lab_slice.astype(bool)), lab_slice)
     axes[1].imshow(overlay, cmap="Reds", alpha=0.85, vmin=0, vmax=1)
+    model_mm = float(model_crop) * float(voxel_um) / 1000.0
+    display_mm = float(max(vol.shape)) * float(voxel_um) / 1000.0
     header = (
         "Vesuvius Ink3D visual card | voxel " + f"{voxel_um:.3f}" + " um | "
-        + "crop " + f"{max(vol.shape) * voxel_um / 1000.0:.2f}" + " mm/side"
+        + "model crop " + str(int(model_crop)) + "^3 = " + f"{model_mm:.2f}"
+        + " mm/side (<= 2.5 mm) | display slab " + "x".join(str(int(v)) for v in vol.shape)
+        + " = " + f"{display_mm:.2f}" + " mm/side"
     )
     if box is not None:
         header = header + " | box " + str(box)
     if title:
         header = title + "\n" + header
     fig.suptitle(header, fontsize=11)
+    fig.tight_layout(rect=[0, 0, 1, 0.92])
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+    return out_path
+
+
+def render_border_glow_card(prob_before, prob_after, voxel_um, out_path, title=""):
+    """Two-panel before/after card for the constant-crop border-glow fix."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    before = np.asarray(prob_before, dtype=np.float32)
+    after = np.asarray(prob_after, dtype=np.float32)
+    z_before = before.shape[0] // 2
+    z_after = after.shape[0] // 2
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    for ax, img, name in (
+        (axes[0], before[z_before], "zeros padding (legacy)"),
+        (axes[1], after[z_after], "replicate padding (fix)"),
+    ):
+        im = ax.imshow(img, cmap="inferno", vmin=0.0, vmax=1.0)
+        ax.set_title(name, fontsize=10)
+        ax.axis("off")
+        row = img.shape[0] - 6
+        px_1mm = 1000.0 / float(voxel_um)
+        px_half_mm = 500.0 / float(voxel_um)
+        if px_1mm < img.shape[1] - 12:
+            ax.plot([4, 4 + px_1mm], [row, row], color="red", linewidth=3)
+            ax.text(4, row - 3, "1 mm", color="red", fontsize=9)
+        elif px_half_mm < img.shape[1] - 12:
+            ax.plot([4, 4 + px_half_mm], [row, row], color="red", linewidth=3)
+            ax.text(4, row - 3, "0.5 mm", color="red", fontsize=9)
+    fig.colorbar(im, ax=axes, shrink=0.7, label="ink probability")
+    side_mm = before.shape[0] * float(voxel_um) / 1000.0
+    header = (
+        "Constant-volume border-glow control | input constant "
+        + str(int(before.shape[0])) + "^3 = " + f"{side_mm:.2f}" + " mm/side | "
+        + "zeros range " + f"{float(before.max() - before.min()):.3e}"
+        + " vs replicate range " + f"{float(after.max() - after.min()):.3e}"
+    )
+    if title:
+        header = title + "\n" + header
+    fig.suptitle(header, fontsize=10)
     fig.tight_layout(rect=[0, 0, 1, 0.92])
     fig.savefig(out_path, dpi=150)
     plt.close(fig)
@@ -239,40 +416,114 @@ def _starts(length, crop, stride):
     return starts
 
 
-def sliding_window_predict(model, volume, device="cpu", crop=96, stride=48):
+def hann_window_3d(crop, floor=0.05):
+    """Separable 3D raised-cosine Hann window, floored to avoid zero weights."""
+    one = np.hanning(int(crop)).astype(np.float32)
+    win = one[:, None, None] * one[None, :, None] * one[None, None, :]
+    return np.maximum(win, float(floor)).astype(np.float32)
+
+
+def sliding_window_predict(
+    model,
+    volume,
+    device="cpu",
+    crop=96,
+    stride=48,
+    blend="hann",
+):
     """Overlap-blended prediction for a (D,H,W) float volume in [0,1].
 
-    The model's own forward enforces max(crop)*voxel_um <= 2500 on every
-    window.  Windows are uniform-weighted and averaged.  On CUDA the
-    model call runs under bf16 autocast for faster L4 inference.
+    ``blend="hann"`` uses a separable 3D raised-cosine Hann weight window
+    floored at 0.05, which suppresses tile-boundary seams.  ``blend``
+    can be ``"uniform"`` for the legacy Arm 1 baseline comparison.
+
+    The model's own forward enforces max(crop) * voxel_um <= 2500 on every
+    window.  Windows are edge-padded and weighted; on CUDA the model call
+    runs under bf16 autocast for faster L4 inference.
     """
     import torch
 
+    if blend not in ("hann", "uniform"):
+        raise ValueError("blend must be 'hann' or 'uniform'")
     vol = np.asarray(volume, dtype=np.float32)
     prob_sum = np.zeros(vol.shape, dtype=np.float32)
     weight_sum = np.zeros(vol.shape, dtype=np.float32)
+    if blend == "hann":
+        window = hann_window_3d(crop)
+    else:
+        window = np.ones((crop, crop, crop), dtype=np.float32)
     model.eval()
     with torch.no_grad():
         for z0 in _starts(vol.shape[0], crop, stride):
             for y0 in _starts(vol.shape[1], crop, stride):
                 for x0 in _starts(vol.shape[2], crop, stride):
                     patch = vol[z0 : z0 + crop, y0 : y0 + crop, x0 : x0 + crop]
-                    if patch.shape == (crop, crop, crop):
-                        tensor = torch.from_numpy(patch)[None, None].to(device)
+                    shape = patch.shape
+                    if shape == (crop, crop, crop):
+                        padded = patch
                     else:
-                        padded = np.zeros((crop, crop, crop), dtype=np.float32)
-                        padded[: patch.shape[0], : patch.shape[1], : patch.shape[2]] = patch
-                        tensor = torch.from_numpy(padded)[None, None].to(device)
+                        pads = (
+                            (0, crop - shape[0]),
+                            (0, crop - shape[1]),
+                            (0, crop - shape[2]),
+                        )
+                        padded = np.pad(patch, pads, mode="edge")
+                    tensor = torch.from_numpy(np.ascontiguousarray(padded))[None, None].to(device)
                     if str(device).startswith("cuda"):
                         with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                             logits = model(tensor)
                     else:
                         logits = model(tensor)
                     prob = torch.sigmoid(logits.float())[0, 0].cpu().numpy()
-                    prob = prob[: patch.shape[0], : patch.shape[1], : patch.shape[2]]
-                    prob_sum[z0 : z0 + crop, y0 : y0 + crop, x0 : x0 + crop] += prob
-                    weight_sum[z0 : z0 + crop, y0 : y0 + crop, x0 : x0 + crop] += 1.0
-    return prob_sum / np.maximum(weight_sum, 1.0)
+                    prob = prob[: shape[0], : shape[1], : shape[2]]
+                    weight = window[: shape[0], : shape[1], : shape[2]]
+                    prob_sum[z0 : z0 + shape[0], y0 : y0 + shape[1], x0 : x0 + shape[2]] += prob * weight
+                    weight_sum[z0 : z0 + shape[0], y0 : y0 + shape[1], x0 : x0 + shape[2]] += weight
+    return prob_sum / np.maximum(weight_sum, 1e-6).astype(np.float32)
+
+
+def constant_crop_border_stats(model, value=0.5, crop=32, device="cpu"):
+    """Run a constant-valued cube and quantify border glow directly.
+
+    Returns the output range, border and centre means, the border glow
+    (border mean minus centre mean), and the fraction of border voxels
+    above the 0.5 ink threshold.  A replicate-padded model should return
+    an approximately constant map; a zero-padded model glows at the border.
+    """
+    import torch
+
+    crop = int(crop)
+    tensor = torch.full((1, 1, crop, crop, crop), float(value), dtype=torch.float32, device=device)
+    model.eval()
+    with torch.no_grad():
+        logits = model(tensor)
+        prob = torch.sigmoid(logits.float())[0, 0].cpu().numpy()
+    shell = max(1, crop // 8)
+    border = np.zeros(prob.shape, dtype=bool)
+    border[:shell, :, :] = True
+    border[-shell:, :, :] = True
+    border[:, :shell, :] = True
+    border[:, -shell:, :] = True
+    border[:, :, :shell] = True
+    border[:, :, -shell:] = True
+    center = np.zeros(prob.shape, dtype=bool)
+    c0 = crop // 4
+    c1 = crop - crop // 4
+    center[c0:c1, c0:c1, c0:c1] = True
+    border_vals = prob[border]
+    center_vals = prob[center]
+    return {
+        "crop": crop,
+        "value": float(value),
+        "output_max_minus_min": float(prob.max() - prob.min()),
+        "border_mean": float(border_vals.mean()),
+        "center_mean": float(center_vals.mean()),
+        "border_glow": float(border_vals.mean() - center_vals.mean()),
+        "border_frac_over_0p5": float((border_vals > 0.5).mean()),
+        "center_frac_over_0p5": float((center_vals > 0.5).mean()),
+        "border_std": float(border_vals.std()),
+        "center_std": float(center_vals.std()),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -305,13 +556,7 @@ def synthetic_ink_mask(shape):
 
 
 def make_synthetic_papyrus(shape=(40, 56, 56), seed=0):
-    """Curved two-sheet volume with planted ink strokes + flat background.
-
-    Sheets carry an in-plane intensity pattern (gradients spread over the
-    two tangent directions), so structure-tensor planarity
-    (lambda2 - lambda1) / (lambda3 + eps) peaks on the sheets.  Outside
-    the sheet bands the intensity is exactly constant.
-    """
+    """Curved two-sheet volume with planted ink strokes plus flat background."""
     shape = tuple(shape)
     depth, height, width = shape
     zz, yy, xx = np.mgrid[0:depth, 0:height, 0:width].astype(np.float32)
@@ -352,6 +597,134 @@ def _expect_assertion(fn, label):
     raise AssertionError("negative control FAILED (no raise): " + label)
 
 
+def _masked_loss_checks():
+    """Mandatory masked-scribble-loss gradient and invariance checks."""
+    import torch
+    from model_ink3d import masked_scribble_loss
+
+    torch.manual_seed(0)
+    logits = torch.randn(1, 1, 8, 8, 8, requires_grad=True)
+    target = torch.rand(1, 1, 8, 8, 8)
+    valid = (torch.rand(1, 1, 8, 8, 8) > 0.5).float()
+    loss = masked_scribble_loss(logits, target, valid, pos_weight=2.0)
+    loss.backward()
+    assert bool(torch.isfinite(loss)), "masked loss is not finite"
+    assert logits.grad is not None, "masked loss produced no gradient"
+    assert bool(torch.isfinite(logits.grad).all()), "masked loss gradient is not finite"
+    base = float(loss.detach())
+    target_perturbed = target.clone()
+    target_perturbed[valid <= 0.5] = 1.0e6
+    logits2 = logits.detach().clone().requires_grad_(True)
+    loss2 = masked_scribble_loss(logits2, target_perturbed, valid, pos_weight=2.0)
+    delta = abs(float(loss2.detach()) - base)
+    assert delta < 1e-6, "masked loss leaks unlabelled target values, delta " + str(delta)
+    logits3 = logits.detach().clone().requires_grad_(True)
+    empty = torch.zeros_like(valid)
+    loss_empty = masked_scribble_loss(logits3, target, empty)
+    loss_empty.backward()
+    assert bool(torch.isfinite(loss_empty)), "empty-valid loss is not finite"
+    assert float(loss_empty.detach()) == 0.0, "empty-valid loss should be exactly zero"
+    assert bool(torch.isfinite(logits3.grad).all()), "empty-valid gradient is not finite"
+    logits4 = logits.detach().clone().requires_grad_(True)
+    all_negative = torch.zeros_like(target)
+    loss_neg = masked_scribble_loss(logits4, all_negative, valid)
+    loss_neg.backward()
+    assert bool(torch.isfinite(loss_neg)), "empty-positive loss is not finite"
+    assert bool(torch.isfinite(logits4.grad).all()), "empty-positive gradient is not finite"
+    print(
+        "    masked scribble loss: finite grads, zero-valid loss 0.0, "
+        + "unlabelled-target invariance delta " + f"{delta:.2e}"
+    )
+    return {
+        "base_loss": base,
+        "unlabelled_target_delta": delta,
+        "empty_valid_loss": float(loss_empty.detach()),
+        "empty_positive_loss": float(loss_neg.detach()),
+    }
+
+
+def _constant_volume_checks():
+    """Mandatory replicate-vs-zeros constant-volume spatial invariance test."""
+    import torch
+    from model_ink3d import Ink3DNet
+
+    torch.manual_seed(1)
+    rep = Ink3DNet(base=8, voxel_um=9.6, padding_mode="replicate")
+    rep.eval()
+    zeros = Ink3DNet(base=8, voxel_um=9.6, padding_mode="zeros")
+    zeros.eval()
+    x = torch.full((1, 1, 32, 32, 32), 0.5, dtype=torch.float32)
+    with torch.no_grad():
+        out_rep = rep(x)
+        out_zeros = zeros(x)
+    rep_range = float(out_rep.max() - out_rep.min())
+    zero_range = float(out_zeros.max() - out_zeros.min())
+    assert rep_range < 1.0e-5, (
+        "replicate padding is not spatially constant on a constant volume, range "
+        + str(rep_range)
+    )
+    assert zero_range > 1.0e-5, (
+        "zeros padding unexpectedly produced no border variance, range " + str(zero_range)
+    )
+    rep_stats = constant_crop_border_stats(rep, value=0.5, crop=32, device="cpu")
+    zero_stats = constant_crop_border_stats(zeros, value=0.5, crop=32, device="cpu")
+    assert abs(rep_stats["border_glow"]) < 1.0e-5, "replicate border glow is non-zero"
+    assert abs(zero_stats["border_glow"]) > 1.0e-5, "zeros border glow was not detected"
+    print(
+        "    constant-volume range replicate=" + f"{rep_range:.2e}"
+        + " zeros=" + f"{zero_range:.2e}"
+        + " | border glow replicate=" + f"{rep_stats['border_glow']:.2e}"
+        + " zeros=" + f"{zero_stats['border_glow']:.2e}"
+    )
+    return {"replicate": rep_stats, "zeros": zero_stats}
+
+
+def _bootstrap_checks():
+    """Smoke test the paired scribble-cluster bootstrap on separated data."""
+    y = []
+    s = []
+    ids = []
+    rng = np.random.default_rng(5)
+    for cluster in range(40):
+        for k in range(5):
+            y.append(1)
+            s.append(0.85 + 0.05 * float(rng.random()))
+            ids.append("scribble:" + str(cluster))
+            y.append(0)
+            s.append(0.15 + 0.05 * float(rng.random()))
+            ids.append("scribble:" + str(cluster))
+    out = scribble_bootstrap_ci(y, s, ids, n_boot=30, seed=7)
+    assert out["roc_auc"] > 0.999, "bootstrap smoke AUC should be 1.0"
+    assert out["n_scribble_clusters"] == 40
+    assert out["n_boot_valid"] > 0
+    lo, hi = out["roc_auc_ci95"]
+    assert 0.999 <= lo <= hi <= 1.0, "bootstrap CI is inconsistent"
+    print(
+        "    scribble bootstrap: AUC " + f"{out['roc_auc']:.4f}"
+        + " CI [" + f"{lo:.4f}" + ", " + f"{hi:.4f}" + "]"
+        + " clusters " + str(out["n_scribble_clusters"])
+    )
+    return out
+
+
+def _stratified_checks():
+    labels = np.array(
+        ["no_ink", "verso", "air", "verso_fibre", "no_ink", "ink"], dtype=str
+    )
+    probs = np.array([0.2, 0.7, 0.1, 0.9, 0.6, 0.99])
+    out = stratified_fpr(labels, probs, threshold=0.5)
+    assert out["no_ink"]["n"] == 2
+    assert abs(out["no_ink"]["mean_prob"] - 0.4) < 1e-12
+    assert abs(out["no_ink"]["fpr"] - 0.5) < 1e-12
+    assert out["verso"]["fpr"] == 1.0
+    assert out["verso_fibre"]["fpr"] == 1.0
+    assert out["air"]["fpr"] == 0.0
+    absent = stratified_fpr(np.array(["ink"]), np.array([0.9]))
+    assert absent["verso"]["n"] == 0 and absent["verso"]["fpr"] is None
+    print("    stratified FPR: no_ink/verso/verso_fibre/air values verified; absent class safe")
+    return out
+
+
 def run_audit(visual_out=None):
     import time
 
@@ -382,9 +755,7 @@ def run_audit(visual_out=None):
     print("    planarity on-sheet=" + f"{p_on:.4f}" + " far-background=" + f"{p_off:.4f}")
     assert p_on > p_off + 0.05, "planarity does not peak on synthetic sheets"
 
-    # Flat-volume control, BOTH implementations: planarity (ch2) and
-    # fractional anisotropy (ch3) must be exactly near-zero on a constant
-    # volume (regression test for the clamped-p flat/air anisotropy bug).
+    # Flat-volume control, BOTH implementations.
     flat_feats = structure_tensor_features_numpy(np.full((12, 12, 12), 0.4, dtype=np.float32))
     for ch, ch_name in ((2, "planarity"), (3, "fractional_anisotropy")):
         flat_max = float(np.abs(flat_feats[ch]).max())
@@ -439,7 +810,11 @@ def run_audit(visual_out=None):
     print("    perfect-score AUC/Dice = 1.0; axis-rotated null Dice = " + f"{dice_perm:.4f}")
     assert dice_perm < 0.9, "permuted-label null should score far below aligned"
 
-    # 5) Model shapes, parameter budget, backward pass.
+    # 5) Bootstrap and stratified-FPR smoke tests.
+    _bootstrap_checks()
+    _stratified_checks()
+
+    # 6) Model shapes, parameter budget, backward pass.
     from model_ink3d import Ink3DNet, assert_crop_within_2p5mm
 
     model = Ink3DNet()
@@ -458,8 +833,16 @@ def run_audit(visual_out=None):
     assert any_grad, "no gradients reached parameters"
     print("    Ink3DNet forward/backward 32^3 OK, logits " + str(tuple(logits.shape)))
 
-    # 6) Negative mutation controls.
-    print("[2] negative mutation controls")
+    # 7) Mandatory constant-volume spatial invariance test.
+    print("[2] constant-volume spatial-invariance test")
+    _constant_volume_checks()
+
+    # 8) Mandatory masked-scribble-loss test.
+    print("[3] masked-scribble-loss test")
+    _masked_loss_checks()
+
+    # 9) Negative mutation controls.
+    print("[4] negative mutation controls")
     _expect_assertion(
         lambda: assert_zero_overlap(
             [((0, 10), (0, 10), (0, 10))], [((5, 15), (0, 10), (0, 10))]
@@ -483,26 +866,38 @@ def run_audit(visual_out=None):
     ok_um = assert_crop_within_2p5mm((128, 128, 128), 7.91)
     print("    [control OK] 128 voxels at 7.91 um = " + f"{ok_um:.1f}" + " um accepted")
 
-    # 7) Sliding-window smoke test on a sub-volume.
+    # 10) Sliding-window smoke test, Hann and uniform blends.
     sub = volume[:32, :32, :32]
-    sub_label = label[:32, :32, :32]
     tiny = Ink3DNet(base=8, voxel_um=9.6)
-    prob = sliding_window_predict(tiny, sub, device="cpu", crop=16, stride=8)
-    assert prob.shape == sub.shape and float(prob.min()) >= 0.0 and float(prob.max()) <= 1.0
-    _ = sub_label
-    print("    sliding-window predict shape/range OK")
+    for blend in ("hann", "uniform"):
+        prob = sliding_window_predict(tiny, sub, device="cpu", crop=16, stride=8, blend=blend)
+        assert prob.shape == sub.shape
+        assert float(prob.min()) >= 0.0 and float(prob.max()) <= 1.0
+        print("    sliding-window predict blend=" + blend + " shape/range OK")
 
-    # 8) Visual card smoke test.
+    # 11) Visual cards: standard 4-panel and before/after border-glow card.
     if visual_out is None:
-        visual_out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "checkpoints", "audit_visual_card.png")
+        visual_out = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "checkpoints", "audit_visual_card.png"
+        )
     os.makedirs(os.path.dirname(os.path.abspath(visual_out)), exist_ok=True)
     render_visual_card(
         volume, label, perfect, 9.6, visual_out,
-        title="synthetic audit card", box=((0, 40), (0, 56), (0, 56)),
+        title="synthetic audit card", box=((0, 40), (0, 56), (0, 56)), model_crop=32,
     )
     size = os.path.getsize(visual_out)
     assert size > 10000, "visual card suspiciously small"
     print("    visual card written: " + str(visual_out) + " (" + str(size) + " bytes)")
+
+    border_out = os.path.join(os.path.dirname(os.path.abspath(visual_out)), "audit_border_glow_card.png")
+    rep_model = Ink3DNet(base=8, voxel_um=9.6, padding_mode="replicate")
+    zero_model = Ink3DNet(base=8, voxel_um=9.6, padding_mode="zeros")
+    with torch.no_grad():
+        p_zero = torch.sigmoid(zero_model(torch.full((1, 1, 32, 32, 32), 0.5))).float()[0, 0].numpy()
+        p_rep = torch.sigmoid(rep_model(torch.full((1, 1, 32, 32, 32), 0.5))).float()[0, 0].numpy()
+    render_border_glow_card(p_zero, p_rep, 9.6, border_out, title="synthetic border-glow audit")
+    assert os.path.getsize(border_out) > 10000, "border-glow card suspiciously small"
+    print("    border-glow card written: " + str(border_out))
 
     elapsed = time.time() - t0
     print("audit elapsed seconds = " + f"{elapsed:.1f}")

@@ -4,3 +4,8 @@ checkpoints/*
 !checkpoints/.gitkeep
 *.npy
 *.pt
+*.parquet
+stos_cache/
+*.npz
+metrics/
+cards/
