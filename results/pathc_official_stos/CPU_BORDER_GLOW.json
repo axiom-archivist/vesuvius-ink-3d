@@ -1,0 +1,149 @@
+{
+  "0.000000": {
+    "native": {
+      "border_frac_over_0p5": 0.204856699138783,
+      "border_glow": 0.21173690259456635,
+      "border_mean": 0.21313409507274628,
+      "border_std": 0.38800719380378723,
+      "center_frac_over_0p5": 0.0,
+      "center_mean": 0.001397195621393621,
+      "center_std": 0.00855319481343031,
+      "crop": 128,
+      "output_max_minus_min": 0.9999905824661255,
+      "output_std": 0.31163570284843445,
+      "prob_max": 0.9999905824661255,
+      "prob_mean": 0.13235582411289215,
+      "prob_min": 1.7079057352403781e-13,
+      "readout_shape": [
+        31,
+        31,
+        31
+      ],
+      "readout_shell": 3,
+      "valid_mode": "ones",
+      "value": 0.0
+    },
+    "replicate_swap": {
+      "border_frac_over_0p5": 0.0024707045037413527,
+      "border_glow": 0.008231338113546371,
+      "border_mean": 0.012163035571575165,
+      "border_std": 0.04457519203424454,
+      "center_frac_over_0p5": 0.0,
+      "center_mean": 0.003931697458028793,
+      "center_std": 0.002430641558021307,
+      "crop": 128,
+      "output_max_minus_min": 0.8662878274917603,
+      "output_std": 0.03114457055926323,
+      "prob_max": 0.8662878274917603,
+      "prob_mean": 0.008044911548495293,
+      "prob_min": 2.0185882829044524e-26,
+      "readout_shape": [
+        31,
+        31,
+        31
+      ],
+      "readout_shell": 3,
+      "valid_mode": "ones",
+      "value": 0.0
+    },
+    "value": 0.0
+  },
+  "0.298607": {
+    "native": {
+      "border_frac_over_0p5": 0.1636312297049273,
+      "border_glow": 0.16666315495967865,
+      "border_mean": 0.17157292366027832,
+      "border_std": 0.27812957763671875,
+      "center_frac_over_0p5": 0.0,
+      "center_mean": 0.00490977568551898,
+      "center_std": 0.017634183168411255,
+      "crop": 128,
+      "output_max_minus_min": 0.9876651167869568,
+      "output_std": 0.22543810307979584,
+      "prob_max": 0.9876651167869568,
+      "prob_mean": 0.10505121201276779,
+      "prob_min": 7.123066158430649e-20,
+      "readout_shape": [
+        31,
+        31,
+        31
+      ],
+      "readout_shell": 3,
+      "valid_mode": "ones",
+      "value": 0.2986067020157547
+    },
+    "replicate_swap": {
+      "border_frac_over_0p5": 0.0024707045037413527,
+      "border_glow": 0.008231446146965027,
+      "border_mean": 0.012163140811026096,
+      "border_std": 0.04457544907927513,
+      "center_frac_over_0p5": 0.0,
+      "center_mean": 0.003931695129722357,
+      "center_std": 0.0024306487757712603,
+      "crop": 128,
+      "output_max_minus_min": 0.8662880659103394,
+      "output_std": 0.031144753098487854,
+      "prob_max": 0.8662880659103394,
+      "prob_mean": 0.00804496556520462,
+      "prob_min": 2.01870368462672e-26,
+      "readout_shape": [
+        31,
+        31,
+        31
+      ],
+      "readout_shell": 3,
+      "valid_mode": "ones",
+      "value": 0.2986067020157547
+    },
+    "value": 0.2986067020157547
+  },
+  "0.500000": {
+    "native": {
+      "border_frac_over_0p5": 0.005012000564732458,
+      "border_glow": 0.0082046864554286,
+      "border_mean": 0.00938641931861639,
+      "border_std": 0.055321965366601944,
+      "center_frac_over_0p5": 0.0,
+      "center_mean": 0.0011817330960184336,
+      "center_std": 0.005534656345844269,
+      "crop": 128,
+      "output_max_minus_min": 0.9012552499771118,
+      "output_std": 0.04492076858878136,
+      "prob_max": 0.9012552499771118,
+      "prob_mean": 0.008041979745030403,
+      "prob_min": 1.3457590597454328e-09,
+      "readout_shape": [
+        31,
+        31,
+        31
+      ],
+      "readout_shell": 3,
+      "valid_mode": "ones",
+      "value": 0.5
+    },
+    "replicate_swap": {
+      "border_frac_over_0p5": 0.0024707045037413527,
+      "border_glow": 0.00823130365461111,
+      "border_mean": 0.012162967585027218,
+      "border_std": 0.04457484930753708,
+      "center_frac_over_0p5": 0.0,
+      "center_mean": 0.003931663930416107,
+      "center_std": 0.0024306264240294695,
+      "crop": 128,
+      "output_max_minus_min": 0.8662850260734558,
+      "output_std": 0.031144332140684128,
+      "prob_max": 0.8662850260734558,
+      "prob_mean": 0.008044861257076263,
+      "prob_min": 2.0188887279757768e-26,
+      "readout_shape": [
+        31,
+        31,
+        31
+      ],
+      "readout_shell": 3,
+      "valid_mode": "ones",
+      "value": 0.5
+    },
+    "value": 0.5
+  }
+}
