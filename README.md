@@ -272,15 +272,92 @@ AUDIT PASS drift=0
     counts, all six level-0/level-1 `.zarray` probes, real chunk range
     probes, and `docs/VERIFIED_STOS_MANIFEST.json`.
 
+## Path C: audit of the official STOS teacher (Dec 12 2026)
+
+Path C inspects the official Dec 5, 2026 **`stos-25.57m-linear-fs4.pt`**
+teacher from `scrollprize/stos` live, then runs a zero-trust diagnostic
+suite against it:
+
+- **Checkpoint:** 102,396,684 bytes, SHA-256
+  `6f6e11ce85b8f0fa744e4d1630354747669bd83b2e9136248b095184558f94ba`.
+  It is git-ignored and never committed.
+- **Architecture:** residual 3D U-Net, widths `(16, 32, 64, 128, 160, 160)`,
+  blocks `(1, 3, 4, 6, 6, 6)`, strided stem, spacing FiLM normalisation,
+  no attention, linear ink head, 48 field channels, `field_stride=4`,
+  25,572,369 parameters.
+- **Native padding:** `zeros` (the official constructors omit
+  `padding_mode`); the audit also tests a weight-preserving in-memory
+  `replicate_swap` over all 49 3x3x3 convolutions.
+- **Input contract:** level 0 (native 2.215-2.401 um), 128^3 crop,
+  uint8/255 normalisation, 8x8 tile-validity mask, shifted 31^3 readout at
+  centres `4j + 1.5`.
+
+`src/official_stos_adapter.py` is a clean MIT reimplementation, because the
+PyPI `vesuvius==0.1.10` wheel (16 files, 20,679 bytes) does **not** ship
+`ink_detection.stos`. It loads the official teacher state dict with
+`strict=True` (zero missing, zero unexpected), and was verified live against
+the official Villa `model.py`: on an identical 128^3 CPU input the full
+48x32x32x32 field and the 31^3 shifted logits are bit-identical
+(maximum absolute difference `0.0`).
+
+`src/audit_stos_checkpoint.py` runs:
+
+- native and replicate-swap point evaluation on deterministic
+  class-balanced level-0 cubes from `val_1667`, `val` (PHercParis4), and
+  `test` (PHerc0814, PHerc0009B, PHerc0500P2);
+- all-class and air-excluded papyrus-only ROC-AUC, PR-AUC, Dice, and paired
+  scribble-clustered 95 percent CIs;
+- stratified FPR at 0.5 and at the calibrated best threshold;
+- per-scroll breakdowns, a rotated-axis null, and a tile-seam ratio for
+  uniform versus 3D Hann blending;
+- constant-volume border-glow controls at `0.0`, `0.5`, and the measured
+  papyrus mean;
+- four-panel visual cards and before/after border-glow cards.
+
+```bash
+python3 src/official_stos_adapter.py \
+  --checkpoint stos_cache/stos-25.57m-linear-fs4.pt \
+  --constant-check
+python3 src/audit_stos_checkpoint.py \
+  --mode official_stos \
+  --checkpoint stos_cache/stos-25.57m-linear-fs4.pt \
+  --out-dir metrics/pathc_official_stos
+python3 scripts/build_pathc_audit_notebook.py
+```
+
+**Scope caveat:** the official checkpoint was trained on all six STOS
+scrolls, so every split metric in this audit is explicitly labelled
+**"in-distribution diagnostic reference (checkpoint trained on all 6
+scrolls)"**. It is not a zero-shot or held-out generalization estimate.
+Point metrics score human scribble voxels only; unlabelled CT is never
+treated as a negative.
+
+`dist/Vesuvius_Ink3D_PathC_Audit_Official_STOS_L4.ipynb` has exactly six
+pure-Python cells:
+
+| Cell | Role |
+|---|---|
+| 1 | GPU/L4 guard; install only missing pinned dependencies |
+| 2 | Private Drive mount; thread-safe atomic incremental syncer |
+| 3 | Unpack embedded sources byte-identically; run `AUDIT PASS drift=0` |
+| 4 | Download and SHA-256 verify the official checkpoint, parquet, manifest, and SHA256SUMS; strict load; live forward |
+| 5 | Deterministic level-0 cube cache; full official audit; CPU-exact border-glow controls |
+| 6 | Private Drive bundle and browser download |
+
+The notebook embeds every `src/*.py` file and both verified manifests as
+base64 with per-file SHA-256 checks. It contains no magics, no shell
+escapes, and no repository clone.
+
 ## Local verification (Codespaces, CPU)
 
 ```bash
 python3 src/probe_stos_dataset.py          # rewrites docs/VERIFIED_STOS_MANIFEST.json
 python3 src/eval_and_audit.py --audit      # prints AUDIT PASS drift=0
 python3 scripts/build_phase1_notebook.py   # rebuilds the notebook + self-audit
+python3 scripts/build_pathc_audit_notebook.py  # rebuilds the Path C notebook + self-audit
 ```
 
-The builder independently verifies the generated notebook: exactly 8 code
+The Path C builder independently verifies its notebook: exactly 6 code
 cells, every cell `ast.parse`-clean, zero `%` or `!` characters anywhere,
 zero external clone strings, and every embedded source byte-identical to
 the repository file. It prints the notebook SHA-256.
@@ -323,10 +400,15 @@ src/probe_stos_dataset.py                   live dataset + S3 probe
 src/stos_loader.py                          strict splits, cube cache, evaluation
 src/model_ink3d.py                          padding arms, structure-tensor switch, masked loss
 src/eval_and_audit.py                       metrics, CIs, FPR, visual cards, audit
+src/official_stos_adapter.py                verified official STOS loader + padding swap
+src/audit_stos_checkpoint.py                Path C official/ink3d diagnostic audit
 src/structure_tensor_3d.py                  7-channel sheet-normal features
-scripts/build_phase1_notebook.py            self-contained notebook builder
+scripts/build_phase1_notebook.py            self-contained Phase-1 notebook builder
+scripts/build_pathc_audit_notebook.py       self-contained Path C notebook builder
+docs/VERIFIED_OFFICIAL_STOS_CHECKPOINT.json live-verified official checkpoint facts
 checkpoints/                                local audit artifacts (git-ignored)
-stos_cache/                                 parquet + cube cache (git-ignored)
+stos_cache/                                 parquet + checkpoint + cube cache (git-ignored)
+dist/Vesuvius_Ink3D_PathC_Audit_Official_STOS_L4.ipynb  Path C Colab notebook
 dist/Vesuvius_Ink3D_Phase0_L4.ipynb         retained Phase-0 archive
 docs/VERIFIED_S3_MANIFEST.json              retained Phase-0 S3 manifest
 ```

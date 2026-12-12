@@ -15,11 +15,21 @@ Components:
   whole scribbles (not voxels) avoids voxel pseudoreplication.
 * ``stratified_fpr`` -- per-negative-class false-positive rate audit for
   no_ink, verso, verso_fibre, and air scribbles.
+* ``stratified_fpr_calibrated`` -- the same audit at both the fixed 0.5
+  operating point and a supplied calibrated threshold (for example the
+  validation-sweep ``best_threshold``), so calibration error is separated
+  from ranking error.
+* ``papyrus_only_metrics`` -- exact ROC-AUC, PR-AUC, Dice and paired
+  scribble-clustered 95 percent CIs after dropping every ``air`` voxel,
+  exposing a papyrus-versus-air shortcut in an all-class score.
+* ``tile_seam_discontinuity`` -- direct tile-seam measurement on a
+  predicted 3D volume: mean absolute one-voxel gradient across tile
+  boundary planes divided by the interior-plane gradient.
 * ``render_visual_card`` -- 4-panel visual verification card: CT slice,
   label slice overlay, prediction slice at the same z, and a thin-slab
   prediction maximum-intensity projection (17 slices centred on z), each
-  with physical scale bars and a header that separates the model crop
-  size from the display slab size.
+  with a physical scale bar chosen to fit inside the panel, and a header
+  that separates the model crop size from the display slab size.
 * ``sliding_window_predict`` -- overlap-blended volumetric inference
   with a separable 3D Hann weight window (default) or the legacy uniform
   blend, and the same <= 2.5 mm crop guard enforced by the model.
@@ -257,9 +267,158 @@ def stratified_fpr(labels_str, probs, threshold=0.5):
     return out
 
 
+def stratified_fpr_calibrated(labels_str, probs, thresholds=(0.5,)):
+    """Stratified FPR at 0.5 and at a supplied calibrated threshold.
+
+    Reports every requested operating point, always including 0.5 first.
+    The second threshold (when supplied) is treated as the calibrated
+    operating point, which makes the calibration-versus-ranking split
+    explicit: a high FPR at 0.5 with a low FPR at ``best_threshold`` is a
+    calibration error, while a high FPR at both is a ranking error.
+    """
+    labels = np.asarray(labels_str, dtype=str).ravel()
+    p = np.asarray(probs, dtype=np.float64).ravel()
+    if labels.shape[0] != p.shape[0]:
+        raise ValueError("labels_str and probs must have equal length")
+    requested = []
+    for value in thresholds:
+        value = float(value)
+        if not np.isfinite(value):
+            continue
+        if not any(abs(value - existing) < 1.0e-12 for existing in requested):
+            requested.append(value)
+    if not any(abs(value - 0.5) < 1.0e-12 for value in requested):
+        requested.insert(0, 0.5)
+    else:
+        requested = [0.5] + [value for value in requested if abs(value - 0.5) >= 1.0e-12]
+    by_threshold = {}
+    for value in requested:
+        by_threshold[f"{value:.3f}"] = stratified_fpr(labels, p, threshold=value)
+    calibrated = requested[1] if len(requested) > 1 else 0.5
+    at_0p5 = by_threshold["0.500"]
+    at_calibrated = by_threshold[f"{calibrated:.3f}"]
+    delta = {}
+    for cls in NEGATIVE_SCRIBBLE_CLASSES:
+        fpr_0p5 = at_0p5[cls]["fpr"]
+        fpr_cal = at_calibrated[cls]["fpr"]
+        delta[cls] = (
+            None if fpr_0p5 is None or fpr_cal is None else float(fpr_cal - fpr_0p5)
+        )
+    return {
+        "thresholds": requested,
+        "calibrated_threshold": float(calibrated),
+        "by_threshold": by_threshold,
+        "at_0p5": at_0p5,
+        "at_calibrated": at_calibrated,
+        "fpr_delta_calibrated_minus_0p5": delta,
+        "negative_classes": list(NEGATIVE_SCRIBBLE_CLASSES),
+    }
+
+
+PAPYRUS_NEGATIVE_CLASSES = ("no_ink", "verso", "verso_fibre")
+AIR_LABEL = "air"
+
+
+def papyrus_only_metrics(
+    y_true, y_score, label_strings, scribble_ids, n_boot=200, seed=42
+):
+    """Metrics on papyrus voxels only, with every ``air`` label removed.
+
+    The deep supervision checkpoint treats air as a negative class, so an
+    all-class score can look excellent by learning a papyrus-versus-air
+    shortcut.  This function drops every voxel whose human label string is
+    ``air`` and scores only ``ink`` versus ``no_ink`` / ``verso`` /
+    ``verso_fibre``, with paired scribble-clustered 95 percent bootstrap
+    CIs.  It is the direct Phase-1 PHerc1667 shortcut control.
+    """
+    y = np.asarray(y_true).ravel().astype(bool)
+    s = np.asarray(y_score, dtype=np.float64).ravel()
+    labels = np.asarray(label_strings, dtype=str).ravel()
+    ids = np.asarray(scribble_ids, dtype=str).ravel()
+    if not (y.shape[0] == s.shape[0] == labels.shape[0] == ids.shape[0]):
+        raise ValueError("y_true, y_score, label_strings and scribble_ids must share length")
+    keep = labels != AIR_LABEL
+    n_air_excluded = int(np.logical_not(keep).sum())
+    y_p = y[keep]
+    s_p = s[keep]
+    labels_p = labels[keep]
+    ids_p = ids[keep]
+    unexpected = sorted(
+        set(labels_p.tolist())
+        - set(PAPYRUS_NEGATIVE_CLASSES)
+        - {"ink"}
+    )
+    if unexpected:
+        raise ValueError("unexpected papyrus labels: " + str(unexpected))
+    if y_p.shape[0] == 0:
+        raise ValueError("no papyrus voxels remain after excluding air")
+    metrics = voxel_metrics(y_p, s_p)
+    ci = scribble_bootstrap_ci(y_p, s_p, ids_p, n_boot=n_boot, seed=seed)
+    metrics.update(
+        {
+            "scope": "papyrus_only_air_excluded",
+            "air_label_excluded": AIR_LABEL,
+            "n_air_excluded": n_air_excluded,
+            "n_voxels": int(y_p.shape[0]),
+            "n_positive": int(y_p.sum()),
+            "n_negative": int(y_p.shape[0] - y_p.sum()),
+            "n_scribble_clusters": int(np.unique(ids_p).shape[0]),
+            "roc_auc_ci95": ci["roc_auc_ci95"],
+            "pr_auc_ci95": ci["pr_auc_ci95"],
+            "n_boot": ci["n_boot"],
+            "n_boot_valid": ci["n_boot_valid"],
+            "n_boot_skipped": ci["n_boot_skipped"],
+            "label_strings_present": sorted(set(labels_p.tolist())),
+        }
+    )
+    return metrics
+
+
+
 # ---------------------------------------------------------------------------
 # Visual verification cards
 # ---------------------------------------------------------------------------
+
+SCALE_BAR_CHOICES = (
+    ("1 cm", 10000.0),
+    ("1 mm", 1000.0),
+    ("0.5 mm", 500.0),
+    ("0.25 mm", 250.0),
+    ("0.1 mm", 100.0),
+)
+
+
+def choose_scale_bar(width_px, voxel_um, margin_px=16.0, min_px=4.0):
+    """Largest crisp physical bar that fits inside ``width_px - margin_px``.
+
+    Returns ``(label, pixel_length)`` or ``None``.  The bar is never
+    allowed to extend into an empty margin: the old Phase-1 card widened
+    the axes past the image to force a 1 mm bar into white space, which
+    detached the bar from the image.  This helper instead shrinks the bar
+    label until it fits comfortably over the image itself.
+    """
+    width_px = float(width_px)
+    voxel_um = float(voxel_um)
+    if width_px <= 0.0 or voxel_um <= 0.0:
+        raise ValueError("width_px and voxel_um must be positive")
+    limit = width_px - float(margin_px)
+    for label, nanometres in SCALE_BAR_CHOICES:
+        length_px = float(nanometres) / voxel_um
+        if min_px <= length_px <= limit:
+            return label, length_px
+    return None
+
+
+def _draw_scale_bar(ax, img, voxel_um, color="red"):
+    chosen = choose_scale_bar(img.shape[1], voxel_um)
+    if chosen is None:
+        return None
+    label, length_px = chosen
+    row = float(img.shape[0]) - 6.0
+    ax.plot([4.0, 4.0 + length_px], [row, row], color=color, linewidth=3)
+    ax.text(4.0, row - 3.0, label, color=color, fontsize=9)
+    return chosen
+
 
 def render_visual_card(
     volume,
@@ -313,29 +472,12 @@ def render_visual_card(
         ),
     ]
     width_px = vol.shape[2]
-    px_1mm = 1000.0 / float(voxel_um)
-    px_1cm = 10000.0 / float(voxel_um)
-    px_half_mm = 500.0 / float(voxel_um)
-    # A 160^3 level-1 slab is about 0.77 mm wide, so a true 1 mm bar
-    # cannot fit over the image itself.  Extend the axes into the margin
-    # instead of silently shrinking the bar or mislabelling a 0.5 mm bar.
-    x_span = max(float(width_px), float(px_1mm) + 16.0)
     for ax, (img, cmap, panel_title) in zip(axes, panels):
         ax.imshow(img, cmap=cmap, vmin=0.0, vmax=1.0)
-        ax.set_xlim(-4.0, x_span - 4.0)
+        ax.set_xlim(-4.0, float(width_px) - 4.0)
         ax.set_title(panel_title, fontsize=10)
         ax.axis("off")
-        row = img.shape[0] - 6
-        if px_1cm < x_span - 12:
-            ax.plot([4, 4 + px_1cm], [row, row], color="cyan", linewidth=3)
-            ax.text(4, row - 3, "1 cm", color="cyan", fontsize=9)
-            row = row - 10
-        if px_1mm < x_span - 12:
-            ax.plot([4, 4 + px_1mm], [row, row], color="red", linewidth=3)
-            ax.text(4, row - 3, "1 mm", color="red", fontsize=9)
-        elif px_half_mm < x_span - 12:
-            ax.plot([4, 4 + px_half_mm], [row, row], color="red", linewidth=3)
-            ax.text(4, row - 3, "0.5 mm", color="red", fontsize=9)
+        _draw_scale_bar(ax, img, voxel_um)
     overlay = np.ma.masked_where(np.logical_not(lab_slice.astype(bool)), lab_slice)
     axes[1].imshow(overlay, cmap="Reds", alpha=0.85, vmin=0, vmax=1)
     model_mm = float(model_crop) * float(voxel_um) / 1000.0
@@ -357,8 +499,25 @@ def render_visual_card(
     return out_path
 
 
-def render_border_glow_card(prob_before, prob_after, voxel_um, out_path, title=""):
-    """Two-panel before/after card for the constant-crop border-glow fix."""
+def render_border_glow_card(
+    prob_before,
+    prob_after,
+    voxel_um,
+    out_path,
+    title="",
+    label_before="zeros padding (legacy)",
+    label_after="replicate padding (fix)",
+    suptitle_prefix="Constant-volume border-glow control",
+    input_crop=None,
+):
+    """Two-panel before/after card for the constant-crop border-glow fix.
+
+    The colorbar uses a dedicated axes on the right instead of
+    ``fig.colorbar(..., ax=axes)``.  Sharing an axes list lets the
+    colorbar steal width from the right-hand panel after
+    ``tight_layout()``; an explicit ``fig.add_axes`` slot keeps both
+    panels exactly the same size.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
@@ -370,33 +529,30 @@ def render_border_glow_card(prob_before, prob_after, voxel_um, out_path, title="
     z_after = after.shape[0] // 2
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
     for ax, img, name in (
-        (axes[0], before[z_before], "zeros padding (legacy)"),
-        (axes[1], after[z_after], "replicate padding (fix)"),
+        (axes[0], before[z_before], label_before),
+        (axes[1], after[z_after], label_after),
     ):
         im = ax.imshow(img, cmap="inferno", vmin=0.0, vmax=1.0)
         ax.set_title(name, fontsize=10)
         ax.axis("off")
-        row = img.shape[0] - 6
-        px_1mm = 1000.0 / float(voxel_um)
-        px_half_mm = 500.0 / float(voxel_um)
-        if px_1mm < img.shape[1] - 12:
-            ax.plot([4, 4 + px_1mm], [row, row], color="red", linewidth=3)
-            ax.text(4, row - 3, "1 mm", color="red", fontsize=9)
-        elif px_half_mm < img.shape[1] - 12:
-            ax.plot([4, 4 + px_half_mm], [row, row], color="red", linewidth=3)
-            ax.text(4, row - 3, "0.5 mm", color="red", fontsize=9)
-    fig.colorbar(im, ax=axes, shrink=0.7, label="ink probability")
+        _draw_scale_bar(ax, img, voxel_um)
     side_mm = before.shape[0] * float(voxel_um) / 1000.0
+    if input_crop is None:
+        input_note = "input readout " + str(int(before.shape[0])) + "^3"
+    else:
+        input_note = "model input " + str(int(input_crop)) + "^3"
     header = (
-        "Constant-volume border-glow control | input constant "
-        + str(int(before.shape[0])) + "^3 = " + f"{side_mm:.2f}" + " mm/side | "
-        + "zeros range " + f"{float(before.max() - before.min()):.3e}"
-        + " vs replicate range " + f"{float(after.max() - after.min()):.3e}"
+        suptitle_prefix + " | " + input_note
+        + " | readout " + str(int(before.shape[0])) + "^3 = " + f"{side_mm:.2f}" + " mm/side | "
+        + "before range " + f"{float(before.max() - before.min()):.3e}"
+        + " vs after range " + f"{float(after.max() - after.min()):.3e}"
     )
     if title:
         header = title + "\n" + header
     fig.suptitle(header, fontsize=10)
-    fig.tight_layout(rect=[0, 0, 1, 0.92])
+    fig.subplots_adjust(left=0.04, right=0.88, bottom=0.06, top=0.84, wspace=0.06)
+    cbar_ax = fig.add_axes([0.90, 0.14, 0.02, 0.68])
+    fig.colorbar(im, cax=cbar_ax, label="ink probability")
     fig.savefig(out_path, dpi=150)
     plt.close(fig)
     return out_path
@@ -421,6 +577,83 @@ def hann_window_3d(crop, floor=0.05):
     one = np.hanning(int(crop)).astype(np.float32)
     win = one[:, None, None] * one[None, :, None] * one[None, None, :]
     return np.maximum(win, float(floor)).astype(np.float32)
+
+
+def tile_seam_discontinuity(prob_volume, crop, stride):
+    """Measure tile-boundary seams directly on a predicted 3D volume.
+
+    For each axis the one-voxel absolute gradient profile is split into
+    planes that coincide with a tile start or tile end and interior
+    planes (global-volume edge planes are ignored to avoid padding
+    effects).  ``seam_ratio`` is the mean boundary-plane gradient divided
+    by the mean interior-plane gradient.  A seam-free prediction should
+    have ``seam_ratio`` close to 1; a hard uniform blend typically shows
+    a ratio well above 1 at the same tile geometry.
+    """
+    vol = np.asarray(prob_volume, dtype=np.float32)
+    crop = int(crop)
+    stride = int(stride)
+    if vol.ndim != 3:
+        raise ValueError("prob_volume must be a 3D array, got " + str(vol.shape))
+    if crop < 2:
+        raise ValueError("crop must be at least 2, got " + str(crop))
+    if stride < 1:
+        raise ValueError("stride must be positive, got " + str(stride))
+    boundary_values = []
+    interior_values = []
+    per_axis = {}
+    for axis in range(3):
+        length = int(vol.shape[axis])
+        starts = _starts(length, crop, stride)
+        boundaries = set()
+        for start in starts:
+            if start > 0:
+                boundaries.add(int(start) - 1)
+            end = int(start) + crop
+            if end < length:
+                boundaries.add(int(end) - 1)
+        grad = np.abs(np.diff(vol, axis=axis))
+        profile = grad.mean(axis=tuple(index for index in range(3) if index != axis))
+        keep_interior = [
+            index
+            for index in range(profile.shape[0])
+            if index not in boundaries and index != 0 and index != profile.shape[0] - 1
+        ]
+        boundary_indices = sorted(boundaries)
+        if boundary_indices:
+            boundary_values.extend(profile[boundary_indices].tolist())
+        if keep_interior:
+            interior_values.extend(profile[keep_interior].tolist())
+        per_axis["zyx"[axis]] = {
+            "tile_starts": [int(value) for value in starts],
+            "boundary_planes": boundary_indices,
+            "n_boundary_planes": len(boundary_indices),
+            "n_interior_planes": len(keep_interior),
+            "boundary_grad": (
+                float(np.mean(profile[boundary_indices])) if boundary_indices else None
+            ),
+            "interior_grad": (
+                float(np.mean(profile[keep_interior])) if keep_interior else None
+            ),
+        }
+    boundary_grad = float(np.mean(boundary_values)) if boundary_values else None
+    interior_grad = float(np.mean(interior_values)) if interior_values else None
+    seam_ratio = (
+        None
+        if boundary_grad is None or interior_grad is None or interior_grad <= 0.0
+        else float(boundary_grad / interior_grad)
+    )
+    return {
+        "shape": [int(value) for value in vol.shape],
+        "crop": crop,
+        "stride": stride,
+        "boundary_grad": boundary_grad,
+        "interior_grad": interior_grad,
+        "seam_ratio": seam_ratio,
+        "n_boundary_planes_total": int(len(boundary_values)),
+        "n_interior_planes_total": int(len(interior_values)),
+        "per_axis": per_axis,
+    }
 
 
 def sliding_window_predict(
@@ -721,8 +954,93 @@ def _stratified_checks():
     assert out["air"]["fpr"] == 0.0
     absent = stratified_fpr(np.array(["ink"]), np.array([0.9]))
     assert absent["verso"]["n"] == 0 and absent["verso"]["fpr"] is None
-    print("    stratified FPR: no_ink/verso/verso_fibre/air values verified; absent class safe")
-    return out
+    calibrated = stratified_fpr_calibrated(
+        labels, probs, thresholds=(0.95, 0.5)
+    )
+    assert calibrated["thresholds"] == [0.5, 0.95]
+    assert calibrated["at_0p5"]["no_ink"]["fpr"] == 0.5
+    assert calibrated["at_calibrated"]["no_ink"]["fpr"] == 0.0
+    assert calibrated["at_calibrated"]["verso"]["fpr"] == 0.0
+    assert abs(
+        calibrated["fpr_delta_calibrated_minus_0p5"]["no_ink"] + 0.5
+    ) < 1e-12
+    print(
+        "    stratified FPR: no_ink/verso/verso_fibre/air values verified; "
+        "calibrated 0.95 split verified; absent class safe"
+    )
+    return {"at_0p5": out, "calibrated": calibrated}
+
+
+def _papyrus_only_checks():
+    """Unit check: air voxels must be dropped before papyrus metrics."""
+    rng = np.random.default_rng(11)
+    y = []
+    score = []
+    labels = []
+    ids = []
+    for cluster in range(20):
+        label = "ink" if cluster % 2 == 0 else "no_ink"
+        value = 1 if label == "ink" else 0
+        for k in range(8):
+            y.append(value)
+            score.append(0.82 + 0.08 * float(rng.random()) if value else 0.12 + 0.08 * float(rng.random()))
+            labels.append(label)
+            ids.append("papyrus:" + str(cluster))
+        for k in range(5):
+            y.append(0)
+            score.append(0.97 + 0.02 * float(rng.random()))
+            labels.append("air")
+            ids.append("air:" + str(cluster))
+    out = papyrus_only_metrics(y, score, labels, ids, n_boot=24, seed=3)
+    assert out["air_label_excluded"] == "air"
+    assert out["n_air_excluded"] == 100
+    assert out["n_voxels"] == 160
+    assert out["scope"] == "papyrus_only_air_excluded"
+    assert out["label_strings_present"] == ["ink", "no_ink"]
+    assert abs(out["roc_auc"] - 1.0) < 1e-12
+    assert out["roc_auc_ci95"][0] == 1.0 and out["roc_auc_ci95"][1] == 1.0
+    assert out["n_scribble_clusters"] == 20
+    all_auc = roc_auc(y, score)
+    assert all_auc < out["roc_auc"] - 0.05, "air shortcut was not exposed"
+    print(
+        "    papyrus-only metrics: air excluded n=" + str(out["n_air_excluded"])
+        + " papyrus ROC=" + f"{out['roc_auc']:.4f}"
+        + " all-class ROC=" + f"{all_auc:.4f}"
+        + " clusters=" + str(out["n_scribble_clusters"])
+    )
+    return {"papyrus": out, "all_class_roc_auc": all_auc}
+
+
+def _tile_seam_checks():
+    """Unit check: synthetic seam must raise the ratio, healed seam must not."""
+    shape = (48, 48, 48)
+    base = np.full(shape, 0.2, dtype=np.float32)
+    yy, zz = np.meshgrid(
+        np.linspace(0.0, 0.01, shape[1], dtype=np.float32),
+        np.linspace(0.0, 0.01, shape[0], dtype=np.float32),
+    )
+    ramp = base + yy[:, :, None] + zz[:, None, :]
+    smooth = tile_seam_discontinuity(ramp, crop=16, stride=16)
+    assert smooth["seam_ratio"] is not None
+    assert abs(smooth["seam_ratio"] - 1.0) < 0.1, "smooth ramp seam ratio is not 1"
+    seamed = ramp.copy()
+    seamed[:, :, 16] += 0.45
+    hard = tile_seam_discontinuity(seamed, crop=16, stride=16)
+    assert hard["seam_ratio"] > 1.5, "planted tile seam was not detected"
+    moved = ramp.copy()
+    moved[:, :, 24] += 0.45
+    shifted = tile_seam_discontinuity(moved, crop=16, stride=16)
+    assert shifted["seam_ratio"] < hard["seam_ratio"] - 0.5, (
+        "a seam moved off the tile boundary must not be counted as a seam"
+    )
+    assert hard["per_axis"]["x"]["n_boundary_planes"] == 2
+    print(
+        "    tile seam: smooth ratio=" + f"{smooth['seam_ratio']:.4f}"
+        + " planted ratio=" + f"{hard['seam_ratio']:.4f}"
+        + " off-boundary ratio=" + f"{shifted['seam_ratio']:.4f}"
+    )
+    return {"smooth": smooth, "planted": hard, "off_boundary": shifted}
+
 
 
 def run_audit(visual_out=None):
@@ -810,9 +1128,11 @@ def run_audit(visual_out=None):
     print("    perfect-score AUC/Dice = 1.0; axis-rotated null Dice = " + f"{dice_perm:.4f}")
     assert dice_perm < 0.9, "permuted-label null should score far below aligned"
 
-    # 5) Bootstrap and stratified-FPR smoke tests.
+    # 5) Bootstrap, stratified-FPR, papyrus-only, and tile-seam smoke tests.
     _bootstrap_checks()
     _stratified_checks()
+    _papyrus_only_checks()
+    _tile_seam_checks()
 
     # 6) Model shapes, parameter budget, backward pass.
     from model_ink3d import Ink3DNet, assert_crop_within_2p5mm
@@ -881,6 +1201,15 @@ def run_audit(visual_out=None):
             os.path.dirname(os.path.abspath(__file__)), "..", "checkpoints", "audit_visual_card.png"
         )
     os.makedirs(os.path.dirname(os.path.abspath(visual_out)), exist_ok=True)
+    bar = choose_scale_bar(128, 2.4)
+    assert bar is not None and bar[0] == "0.25 mm", "128 px at 2.4 um must fit a 0.25 mm bar"
+    assert 4.0 + bar[1] <= 128.0 - 12.0, "scale bar extends past the image"
+    lattice_bar = choose_scale_bar(31, 9.6)
+    assert lattice_bar is not None and lattice_bar[0] == "0.1 mm"
+    print(
+        "    scale bar choice: 128 px @ 2.4 um -> " + bar[0]
+        + "; 31 px @ 9.6 um -> " + lattice_bar[0]
+    )
     render_visual_card(
         volume, label, perfect, 9.6, visual_out,
         title="synthetic audit card", box=((0, 40), (0, 56), (0, 56)), model_crop=32,

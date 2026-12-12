@@ -1,0 +1,552 @@
+{
+  "schema": "palomar-verified-checkpoint-v1",
+  "generated_utc": "2026-12-12T02:01:55Z",
+  "author": "Yassir Essai <yassirarchivist@proton.me>",
+  "license": "MIT",
+  "subject": {
+    "model_repository": "scrollprize/stos",
+    "checkpoint_filename": "stos-25.57m-linear-fs4.pt",
+    "checkpoint_sha256": "6f6e11ce85b8f0fa744e4d1630354747669bd83b2e9136248b095184558f94ba",
+    "checkpoint_bytes": 102396684,
+    "weights_key": "teacher",
+    "training_update": 100000,
+    "purpose": "official deep-supervision teacher checkpoint for 3D papyrus ink detection"
+  },
+  "official_sources": {
+    "huggingface_model_api": {
+      "url": "https://huggingface.co/api/models/scrollprize/stos",
+      "model_id": "scrollprize/stos",
+      "model_sha": "38deedbfaee18939b94ecaac7fc7d9d2bd493e6a",
+      "created_at": "2026-12-05T03:37:46.000Z",
+      "last_modified": "2026-12-05T03:51:36.000Z",
+      "used_storage_bytes": 102396684,
+      "license": "mit",
+      "siblings": [
+        ".gitattributes",
+        "README.md",
+        "SHA256SUMS",
+        "stos-25.57m-linear-fs4.pt"
+      ]
+    },
+    "download_urls": {
+      "resolve_template": "https://huggingface.co/scrollprize/stos/resolve/main/<filename>",
+      "checkpoint": "https://huggingface.co/scrollprize/stos/resolve/main/stos-25.57m-linear-fs4.pt",
+      "sha256sums": "https://huggingface.co/scrollprize/stos/resolve/main/SHA256SUMS"
+    },
+    "published_digests": {
+      "SHA256SUMS": {
+        "sha256": "c23581cf79302a26b0a539a38a59aac07a83829d3eedd4de5d2fd31b5a301056",
+        "bytes": 168,
+        "content": [
+          "6f6e11ce85b8f0fa744e4d1630354747669bd83b2e9136248b095184558f94ba  stos-25.57m-linear-fs4.pt",
+          "e27ab697634b9d2d63d59007ebdf5e0de121b85686c178bd06165bf89c2acaf9  README.md"
+        ]
+      },
+      "README.md": {
+        "sha256": "e27ab697634b9d2d63d59007ebdf5e0de121b85686c178bd06165bf89c2acaf9",
+        "bytes": 2420
+      },
+      "stos-25.57m-linear-fs4.pt": {
+        "sha256": "6f6e11ce85b8f0fa744e4d1630354747669bd83b2e9136248b095184558f94ba",
+        "bytes": 102396684
+      }
+    },
+    "official_code": {
+      "repository": "ScrollPrize/villa",
+      "license": "MIT",
+      "commit": "f182f60bde294c50583515b7a1e97e44386af848",
+      "commit_date": "2026-12-10T23:04:15Z",
+      "package_path": "vesuvius/src/vesuvius/ink_detection/stos/",
+      "files_sha256": {
+        "README.md": "fd8b123464684f40ef7fefce3bb738e7075debfab2640cd24db7ca8f29185b6b",
+        "__init__.py": "f1b7cd4c01669c32831703d295fbfc87dba5c99c80e6240452d3a33473390e95",
+        "model.py": "d9c1266311f870cc3655f632b2aad81e49d253b60cba4fe96f7d57662268bf37",
+        "infer.py": "ac3ac9262f5ecc02e3bf20af5f24bfabf8db8252d136e495df951ec1a3e7b96b",
+        "train.py": "158cdce8e5ece67f440ea3ad8416a597f5eabc1064fa44b6b2f19078b7f6ecc0",
+        "data.py": "b0b02b26f477b187cf9c2e350e3f0214e643d0afde635adf8ddc9fae41562029"
+      },
+      "git_blob_shas": {
+        "model.py": "b4ceee3ea9b73c5c58d873ea86a72ed2e49c6ac1",
+        "infer.py": "f1fea6faede598154ba843766c4a251a3f6500e6"
+      }
+    }
+  },
+  "pypi_finding": {
+    "distribution": "vesuvius",
+    "version": "0.1.10",
+    "wheel_filename": "vesuvius-0.1.10-py3-none-any.whl",
+    "wheel_sha256": "a386575bbc88cc183ca584900ba21f28e786a1d91ec68b23515312d43217a990",
+    "wheel_bytes": 20679,
+    "wheel_entries": 16,
+    "contains_ink_detection_stos": false,
+    "conclusion": "The PyPI wheel does not ship the STOS source, so a clean MIT reimplementation was used instead of a GitHub clone."
+  },
+  "architecture": {
+    "net": "residual 3D U-Net",
+    "stages": 6,
+    "widths": [
+      16,
+      32,
+      64,
+      128,
+      160,
+      160
+    ],
+    "blocks": [
+      1,
+      3,
+      4,
+      6,
+      6,
+      6
+    ],
+    "stem": "strided (two stride-2 3x3x3 convolutions)",
+    "norm": "spacing FiLM instance normalisation",
+    "attention_blocks": 0,
+    "standardization": "none",
+    "ink_head": "linear",
+    "field_width": 48,
+    "field_stride": 4,
+    "view_side": 128,
+    "deepest_stride": 32,
+    "decoder_joins": 5,
+    "field_shape_for_128_crop": [
+      1,
+      48,
+      32,
+      32,
+      32
+    ],
+    "shifted_readout_shape_for_128_crop": [
+      1,
+      31,
+      31,
+      31
+    ],
+    "n_parameters": 25572369,
+    "n_state_tensors": 319,
+    "n_conv3d_3x3x3": 49,
+    "native_padding_mode": "zeros",
+    "padding_note": "The official nn.Conv3d constructors omit padding_mode, so PyTorch's default zeros padding is authoritative. ConvTranspose3d has no padding_mode."
+  },
+  "input_contract": {
+    "level": 0,
+    "level_note": "native OME-Zarr level 0 at 2.215-2.401 um per voxel across the six scrolls",
+    "crop_voxels": 128,
+    "crop_mm_at_2p4": 0.3072,
+    "crop_sides_must_be_multiples_of": 64,
+    "normalization": "uint8 / 255.0; uint16 / 65535.0",
+    "validity": "tile_validity(raw, 8): an 8x8 in-plane tile is valid if any raw voxel in that tile is non-zero",
+    "network_channels": "[where(valid, ct, 0), valid]",
+    "output_stride": 4,
+    "output_lattice_centres": "4 * j + 1.5 voxels",
+    "output_lattice_um_at_2p4": 9.6,
+    "inference_defaults_observed": {
+      "resolution": 0,
+      "weights": "teacher",
+      "step": 64,
+      "precision": "bfloat16",
+      "gaussian_sigma": "side / 8 = 16"
+    }
+  },
+  "verification": {
+    "checkpoint_integrity": {
+      "sha256_match": true,
+      "bytes_match": true,
+      "strict_load_missing_keys": 0,
+      "strict_load_unexpected_keys": 0,
+      "parameter_count_match": true
+    },
+    "live_cpu_forward": {
+      "input_shape": [
+        1,
+        128,
+        128,
+        128
+      ],
+      "input_dtype": "uint8 random integers 0..255",
+      "seed": 1234,
+      "field_shape": [
+        1,
+        48,
+        32,
+        32,
+        32
+      ],
+      "shifted_logits_shape": [
+        1,
+        31,
+        31,
+        31
+      ],
+      "strict_load_missing_keys": 0,
+      "strict_load_unexpected_keys": 0
+    },
+    "numerical_equivalence_to_official_source": {
+      "official_module": "/tmp/villa_probe/model.py",
+      "official_commit": "f182f60bde294c50583515b7a1e97e44386af848",
+      "method": "official load_checkpoint(weights='teacher') versus clean adapter load_official_stos(mode='native') on one identical random 128^3 uint8 CPU input, seed 1234",
+      "official_parameters": 25572369,
+      "adapter_parameters": 25572369,
+      "max_abs_field_diff": 0.0,
+      "max_abs_shifted_logits_diff": 0.0,
+      "bit_identical_field": true,
+      "bit_identical_shifted_logits": true
+    },
+    "padding_swap": {
+      "mode": "replicate_swap",
+      "n_convolutions_swapped": 49,
+      "weights_unchanged": true,
+      "note": "The hot-swap deep-copies the model and only changes nn.Conv3d.padding_mode on 3x3x3 layers."
+    },
+    "constant_crop_border_glow_cpu": {
+      "crop": 128,
+      "readout_shape": [
+        31,
+        31,
+        31
+      ],
+      "border_shell_voxels": 3,
+      "definition": "mean probability on the 3-voxel border shell minus mean probability in the centre box",
+      "values": {
+        "0.000000": {
+          "value": 0.0,
+          "native": {
+            "border_frac_over_0p5": 0.204856699138783,
+            "border_glow": 0.21173690259456635,
+            "border_mean": 0.21313409507274628,
+            "border_std": 0.38800719380378723,
+            "center_frac_over_0p5": 0.0,
+            "center_mean": 0.0013971959706395864,
+            "center_std": 0.008553198538720608,
+            "crop": 128,
+            "output_max_minus_min": 0.9999905824661255,
+            "output_std": 0.31163570284843445,
+            "prob_max": 0.9999905824661255,
+            "prob_mean": 0.13235582411289215,
+            "prob_min": 1.7079154930599305e-13,
+            "readout_shape": [
+              31,
+              31,
+              31
+            ],
+            "readout_shell": 3,
+            "valid_mode": "ones",
+            "value": 0.0
+          },
+          "replicate_swap": {
+            "border_frac_over_0p5": 0.0024707045037413527,
+            "border_glow": 0.008231334388256073,
+            "border_mean": 0.012163028120994568,
+            "border_std": 0.044574908912181854,
+            "center_frac_over_0p5": 0.0,
+            "center_mean": 0.0039316932670772076,
+            "center_std": 0.002430644817650318,
+            "crop": 128,
+            "output_max_minus_min": 0.8662858605384827,
+            "output_std": 0.03114437684416771,
+            "prob_max": 0.8662858605384827,
+            "prob_mean": 0.008044908754527569,
+            "prob_min": 2.0190041296980445e-26,
+            "readout_shape": [
+              31,
+              31,
+              31
+            ],
+            "readout_shell": 3,
+            "valid_mode": "ones",
+            "value": 0.0
+          },
+          "native_minus_replicate_glow": 0.20350556820631027,
+          "glow_reduction_factor": 25.72327797746361
+        },
+        "0.298607": {
+          "value": 0.2986067020157547,
+          "native": {
+            "border_frac_over_0p5": 0.1636312297049273,
+            "border_glow": 0.16666316986083984,
+            "border_mean": 0.17157293856143951,
+            "border_std": 0.27812960743904114,
+            "center_frac_over_0p5": 0.0,
+            "center_mean": 0.00490977568551898,
+            "center_std": 0.017634186893701553,
+            "crop": 128,
+            "output_max_minus_min": 0.9876651167869568,
+            "output_std": 0.22543813288211823,
+            "prob_max": 0.9876651167869568,
+            "prob_mean": 0.10505122691392899,
+            "prob_min": 7.123011228468096e-20,
+            "readout_shape": [
+              31,
+              31,
+              31
+            ],
+            "readout_shell": 3,
+            "valid_mode": "ones",
+            "value": 0.2986067020157547
+          },
+          "replicate_swap": {
+            "border_frac_over_0p5": 0.0024707045037413527,
+            "border_glow": 0.00823146477341652,
+            "border_mean": 0.01216315757483244,
+            "border_std": 0.04457564279437065,
+            "center_frac_over_0p5": 0.0,
+            "center_mean": 0.00393169280141592,
+            "center_std": 0.0024306371342390776,
+            "crop": 128,
+            "output_max_minus_min": 0.8662923574447632,
+            "output_std": 0.0311448872089386,
+            "prob_max": 0.8662923574447632,
+            "prob_mean": 0.008044974878430367,
+            "prob_min": 2.0191196854947077e-26,
+            "readout_shape": [
+              31,
+              31,
+              31
+            ],
+            "readout_shell": 3,
+            "valid_mode": "ones",
+            "value": 0.2986067020157547
+          },
+          "native_minus_replicate_glow": 0.15843170508742332,
+          "glow_reduction_factor": 20.24708535461123
+        },
+        "0.500000": {
+          "value": 0.5,
+          "native": {
+            "border_frac_over_0p5": 0.005012000564732458,
+            "border_glow": 0.008204691112041473,
+            "border_mean": 0.009386423975229263,
+            "border_std": 0.055321983993053436,
+            "center_frac_over_0p5": 0.0,
+            "center_mean": 0.0011817329796031117,
+            "center_std": 0.005534657277166843,
+            "crop": 128,
+            "output_max_minus_min": 0.9012553095817566,
+            "output_std": 0.04492078348994255,
+            "prob_max": 0.9012553095817566,
+            "prob_mean": 0.008041982538998127,
+            "prob_min": 1.3457563952101737e-09,
+            "readout_shape": [
+              31,
+              31,
+              31
+            ],
+            "readout_shell": 3,
+            "valid_mode": "ones",
+            "value": 0.5
+          },
+          "replicate_swap": {
+            "border_frac_over_0p5": 0.0024707045037413527,
+            "border_glow": 0.008231272920966148,
+            "border_mean": 0.012162972241640091,
+            "border_std": 0.04457426443696022,
+            "center_frac_over_0p5": 0.0,
+            "center_mean": 0.00393169978633523,
+            "center_std": 0.0024306417908519506,
+            "crop": 128,
+            "output_max_minus_min": 0.8662817478179932,
+            "output_std": 0.031143933534622192,
+            "prob_max": 0.8662817478179932,
+            "prob_mean": 0.008044881746172905,
+            "prob_min": 2.0184033936297912e-26,
+            "readout_shape": [
+              31,
+              31,
+              31
+            ],
+            "readout_shell": 3,
+            "valid_mode": "ones",
+            "value": 0.5
+          },
+          "native_minus_replicate_glow": -2.6581808924674988e-05,
+          "glow_reduction_factor": 0.9967706320541301
+        }
+      },
+      "papyrus_mean_intensity": 0.2986067020157547
+    }
+  },
+  "audit_suite": {
+    "entrypoint": "python3 src/audit_stos_checkpoint.py --mode official_stos --checkpoint stos_cache/stos-25.57m-linear-fs4.pt",
+    "modes": [
+      "official_stos",
+      "ink3d"
+    ],
+    "evaluation_scope": "in-distribution diagnostic reference (checkpoint trained on all 6 scrolls)",
+    "splits": {
+      "val_1667": [
+        "PHerc1667"
+      ],
+      "val": [
+        "PHercParis4"
+      ],
+      "test": [
+        "PHerc0814",
+        "PHerc0009B",
+        "PHerc0500P2"
+      ]
+    },
+    "cube_sampling": "deterministic class-balanced 128^3 level-0 cubes around human scribble voxels; each cube SHA-256 is recorded in the audit JSON",
+    "point_scoring": "nearest official stride-4 lattice cell with centres 4j + 1.5",
+    "metrics": [
+      "ROC-AUC and PR-AUC with paired scribble-clustered 95 percent bootstrap CIs",
+      "Dice at 0.5 and best-threshold Dice",
+      "air-excluded papyrus-only ROC-AUC, PR-AUC, and Dice",
+      "stratified FPR at 0.5 and the calibrated best threshold",
+      "rotated-axis null",
+      "per-scroll breakdown",
+      "uniform versus 3D Hann tiling with seam ratio",
+      "constant-volume border glow native versus replicate padding",
+      "four-panel visual cards and before/after cards"
+    ],
+    "colab_notebook": {
+      "filename": "dist/Vesuvius_Ink3D_PathC_Audit_Official_STOS_L4.ipynb",
+      "code_cells": 6,
+      "embedded_sources": "all src/*.py plus docs/VERIFIED_STOS_MANIFEST.json and this file, base64 with per-file SHA-256 byte checks",
+      "drive_folder": "MyDrive/Vesuvius_Ink3D_PathC_Audit"
+    }
+  },
+  "limitations": [
+    "The checkpoint was trained on all six STOS scrolls, so every split metric is an in-distribution diagnostic reference, not a held-out generalization estimate.",
+    "Point metrics score human scribble voxels only; unlabelled CT is never treated as a negative.",
+    "The cube plan is a deterministic diagnostic sample, not an exhaustive full-volume benchmark.",
+    "Replicate padding reduces but does not eliminate constant-crop boundary artifacts because ConvTranspose3d upsampling has no padding mode."
+  ],
+  "measured_cpu_audit": {
+    "generated_utc": "2026-12-12T02:01:55Z",
+    "elapsed_seconds": 342.3,
+    "cache": {
+      "n_cubes": 51,
+      "total_bytes": 98363994,
+      "elapsed_seconds": 8.32,
+      "signature": "9ed9c1dce73516679de44190d27229a9ca762cd7a9c694e99d46e8274f039d9c"
+    },
+    "cube_plan_per_split": {
+      "val_1667": 16,
+      "val": 12,
+      "test_per_scroll": 6,
+      "tiling_cubes": 5
+    },
+    "evaluation": {
+      "test": {
+        "native": {
+          "n_voxels": 2438,
+          "n_positive": 1184,
+          "roc_auc": 1.0,
+          "pr_auc_average_precision": 1.0,
+          "dice_at_0p5": 1.0,
+          "best_dice": 1.0,
+          "best_threshold": 0.05,
+          "papyrus_only_roc_auc": 1.0,
+          "papyrus_only_pr_auc_average_precision": 1.0,
+          "papyrus_only_dice_at_0p5": 1.0
+        },
+        "replicate_swap": {
+          "n_voxels": 2438,
+          "n_positive": 1184,
+          "roc_auc": 0.9996235020906074,
+          "pr_auc_average_precision": 0.9996051182010577,
+          "dice_at_0p5": 0.9812889812889813,
+          "best_dice": 0.9911727616645649,
+          "best_threshold": 0.8,
+          "papyrus_only_roc_auc": 0.9996235020906074,
+          "papyrus_only_pr_auc_average_precision": 0.9996051182010577,
+          "papyrus_only_dice_at_0p5": 0.9812889812889813
+        }
+      },
+      "val": {
+        "native": {
+          "n_voxels": 1809,
+          "n_positive": 850,
+          "roc_auc": 1.0,
+          "pr_auc_average_precision": 1.0,
+          "dice_at_0p5": 0.9786989061600461,
+          "best_dice": 1.0,
+          "best_threshold": 0.7,
+          "papyrus_only_roc_auc": 1.0,
+          "papyrus_only_pr_auc_average_precision": 1.0,
+          "papyrus_only_dice_at_0p5": 0.9786989061600461
+        },
+        "replicate_swap": {
+          "n_voxels": 1809,
+          "n_positive": 850,
+          "roc_auc": 0.9750450837269214,
+          "pr_auc_average_precision": 0.9745215600502152,
+          "dice_at_0p5": 0.8817891373801917,
+          "best_dice": 0.8846761453396524,
+          "best_threshold": 0.4,
+          "papyrus_only_roc_auc": 0.9750450837269214,
+          "papyrus_only_pr_auc_average_precision": 0.9745215600502152,
+          "papyrus_only_dice_at_0p5": 0.8817891373801917
+        }
+      },
+      "val_1667": {
+        "native": {
+          "n_voxels": 4143,
+          "n_positive": 1304,
+          "roc_auc": 0.9990494471180339,
+          "pr_auc_average_precision": 0.9980590241452195,
+          "dice_at_0p5": 0.9685486926866237,
+          "best_dice": 0.9770114942528736,
+          "best_threshold": 0.7,
+          "papyrus_only_roc_auc": 0.9987775014552647,
+          "papyrus_only_pr_auc_average_precision": 0.9982141832768459,
+          "papyrus_only_dice_at_0p5": 0.9700189753320683
+        },
+        "replicate_swap": {
+          "n_voxels": 4143,
+          "n_positive": 1304,
+          "roc_auc": 0.9943412525364284,
+          "pr_auc_average_precision": 0.9895583188688899,
+          "dice_at_0p5": 0.9070181688635554,
+          "best_dice": 0.9498480243161094,
+          "best_threshold": 0.9,
+          "papyrus_only_roc_auc": 0.9923670985221825,
+          "papyrus_only_pr_auc_average_precision": 0.9898781581738711,
+          "papyrus_only_dice_at_0p5": 0.9096105752054305
+        }
+      }
+    },
+    "tiling": {
+      "native_hann": {
+        "mean_seam_ratio": 1.348502706097425,
+        "n_tiling_cubes": 5,
+        "all_class_roc_auc": 1.0,
+        "papyrus_only_roc_auc": 1.0,
+        "per_cube_seam_ratios": [
+          1.3834336227884914,
+          1.4331386742046097,
+          1.1984248656953111,
+          1.279089834984659,
+          1.448426532814054
+        ]
+      },
+      "native_uniform": {
+        "mean_seam_ratio": 1.7860877965590212,
+        "n_tiling_cubes": 5,
+        "all_class_roc_auc": 1.0,
+        "papyrus_only_roc_auc": 1.0,
+        "per_cube_seam_ratios": [
+          2.1050658390141734,
+          2.251276175605593,
+          1.5673615494361068,
+          1.3977036822783626,
+          1.6090317364608708
+        ]
+      },
+      "replicate_swap_hann": {
+        "mean_seam_ratio": 1.832252851402026,
+        "n_tiling_cubes": 5,
+        "all_class_roc_auc": 1.0,
+        "papyrus_only_roc_auc": 1.0,
+        "per_cube_seam_ratios": [
+          1.8559036536345392,
+          2.496093599836637,
+          1.5697757526858251,
+          1.4698728025347563,
+          1.7696184483183726
+        ]
+      }
+    }
+  }
+}
